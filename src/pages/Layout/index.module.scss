@@ -1,0 +1,122 @@
+//Material Symbols 图标字体
+@font-face {
+  font-family: 'Material Symbols Rounded Variable Home';
+  font-style: normal;
+  src: url('@/icons/home-material-symbols-rounded-variable-font.woff2') format('woff2');
+  font-display: block;
+}
+
+//Material Symbols 图标字体
+@font-face {
+  font-family: 'Material Symbols Rounded Variable Person';
+  font-style: normal;
+  src: url('@/icons/person-material-symbols-rounded-variable-font.woff2') format('woff2');
+  font-display: block;
+}
+
+//Material Symbols 图标字体
+@font-face {
+  font-family: 'Material Symbols Outlined Variable Person';
+  font-style: normal;
+  src: url('@/icons/person-material-symbols-outlined-variable-font.woff2') format('woff2');
+  font-display: block;
+}
+
+
+// a {
+//   // flex: 1;
+//   // height: 100%;
+// }
+
+.scop {
+  width: 100%;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+
+  .scopItem {
+    min-height: 40px;
+    padding: 0 12px;
+
+    display: -ms-flexbox;
+    display: -webkit-flex;
+    display: flex;
+    -ms-flex-direction: row;
+    -webkit-flex-direction: row;
+    flex-direction: row;
+    -ms-flex-align: center;
+    -webkit-align-items: center;
+    align-items: center;
+    font-family: Roboto, Noto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    border-radius: 10px;
+
+    position: relative;
+
+    color: var(--system-secondary);
+
+    gap: 24px;
+
+    .icon {
+      font-size: 24px;
+      font-weight: 400;
+      line-height: 1;
+      // margin-right: 24px;
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      transition: all .2s ease-in-out;
+    }
+
+    // 提取的可变图标字体
+    .materialSymbolsRoundedVariableHome {
+      font-family: 'Material Symbols Rounded Variable Home';
+    }
+
+    .materialSymbolsRoundedVariablePerson {
+      font-family: 'Material Symbols Rounded Variable Person';
+    }
+
+
+    .text {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      font-size: 14px;
+      font-weight: 400;
+      line-height: 20px;
+      flex: 1;
+      flex-basis: 0.000000001px;
+      transition: all .2s ease-in-out;
+    }
+
+
+  }
+
+  .active {
+    .scopItem {
+      background-color: var(--nav-sidebar-selected-state);
+      color: var(--system-primary);
+
+      .icon {
+        font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      }
+    }
+  }
+}
+
+@media (max-width: 1200px) {
+  .scop {
+    padding: 0;
+
+    .scopItem {
+      // 转换主轴
+      flex-direction: column;
+      gap: 6px;
+
+      .text {
+        flex: none;
+        line-height: 16px;
+        font-size: 10px;
+      }
+    }
+  }
+}

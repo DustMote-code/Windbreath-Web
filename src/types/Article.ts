@@ -1,37 +1,37 @@
 import { ChannelSimple } from "./Channel";
 
 /**
- * @description 频道卡片
- */
-export type ChannelCard = {
-  id: number;
-  channelName: string;
-  userCount: number;
-  articleCount: number;
-  image: string;
-};
-
-/**
  * @description 单篇文章卡片
  */
-export type ArticleCard = {
+export type ArticleCommonCard = {
   id: number;
-  channelCard: ChannelCard;
   title: string;
-  contentPreview: string;
+  content: string;
   mediaType: number | null; // 媒体类型：NULL=无；1=图片；2=视频
-  mediaUrls: string[]; // 媒体URLs
-  isLiked: boolean;
+  mediaUrls: string[] | null; // 媒体URLs
   likeCount: number;
   commentCount: number;
   createTime: string;
 };
 
-
 /**
  * @description 文章列表
  */
-export type ArticleCardList = ArticleCard[];
+export type ArticleHomeCardList = ArticleHomoCard[];
+
+/**
+ * @description 单篇文章卡片
+ */
+export type ArticleHomoCard = ArticleCommonCard & {
+  channelCard: {
+    id: number;
+    channelName: string;
+    userCount: number;
+    articleCount: number;
+    imageUrl: string | null;
+  };
+  isLiked: boolean;
+};
 
 /**
  * @description 新增文章数据接口
@@ -62,7 +62,7 @@ export type ArticleDetail = {
   user: {
     id: number;
     nickname: string;
-    image: string | null;
+    imageUrl: string | null;
   };
   channel: ChannelSimple;
 }
@@ -71,24 +71,35 @@ export type ArticleDetail = {
 export type ArticleUserCardList = ArticleUserCard[];
 
 // 用户文章卡片类型定义
-export type ArticleUserCard = {
-  id: number;
-  channel: {
+export type ArticleUserCard = ArticleCommonCard & {
+  channelCard: {
     id: number;
-    channelname: string;
+    channelName: string;
   };
-  user: {
+  userCard: {
+    id: number;
+    nickname: string | null;
+    imageUrl: string | null;
+  };
+  lastReplyTime: string;
+  isLiked: boolean;
+}
+
+export type ArticleDocumentCardList = ArticleDocumentCard[];
+
+/**
+ * @description 单篇文章卡片
+ */
+export type ArticleDocumentCard = ArticleCommonCard & {
+  channelCard: {
+    id: number;
+    channelName: string;
+    imageUrl: string | null;
+  };
+  userCard: {
     id: number;
     nickname: string;
-    image: string;
+    imageUrl: string | null;
   };
-  title: string;
-  contentPreview: string;
-  mediaType: number;
-  mediaUrls: string[];
-  likeCount: number;
-  commentCount: number;
-  isLiked: boolean;
   lastReplyTime: string;
-  createTime: string;
-}
+};

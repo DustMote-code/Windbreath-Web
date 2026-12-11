@@ -41,9 +41,10 @@ const TopNavigationBar = ({ onTypeChange, onClose, hideOtherTabs, onSubmitForm, 
       {/* 关闭按钮 */}
       <div className={styles.topBarLeft}>
         <div className={styles.closeIcon} onClick={onClose}>
+          <md-ripple />
           <svg className={styles.icon} viewBox="0 0 28 28">
-            <line x1="6" y1="6" x2="22" y2="22" stroke="#141414" strokeWidth="2.5" strokeLinecap="round" />
-            <line x1="22" y1="6" x2="6" y2="22" stroke="#141414" strokeWidth="2.5" strokeLinecap="round" />
+            <line x1="6" y1="6" x2="22" y2="22" strokeWidth="2.5" strokeLinecap="round" />
+            <line x1="22" y1="6" x2="6" y2="22" strokeWidth="2.5" strokeLinecap="round" />
           </svg>
         </div>
       </div>

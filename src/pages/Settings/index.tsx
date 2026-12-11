@@ -3,16 +3,21 @@ import styles from './index.module.scss';
 import { useNavigate } from 'react-router';
 import { useDispatch } from 'react-redux';
 import { clearUserInfo } from '@/store/modules/user';
+import { logout } from '@/apis/userApi';
+import { Toast } from 'antd-mobile';
 
 const Settings: React.FC = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
   const handleLogout = () => {
-    // 清除登录状态
-    dispatch(clearUserInfo());
-    // 跳转到登录页
-    navigate('/');
+    console.log('退出登录');
+    // 调用退出登录接口
+    logout().then(() => {
+      Toast.show({ icon: 'success', content: '退出登录成功', });
+      // 清除登录状态
+      dispatch(clearUserInfo());
+    });
   };
 
   return (

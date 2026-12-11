@@ -1,9 +1,11 @@
 // src/pages/ArticleDetail/index.tsx  
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import { useSelector } from 'react-redux';
 import styles from "./index.module.scss";
-import { getArticleDetail, toggleLike } from "@/apis/articleApi";
+import { getArticleDetail, likeArticle, unlikeArticle, deleteArticle } from "@/apis/articleApi";
 import type { ArticleDetail } from "@/types/Article";
+import { type RootState } from '@/store';
 import defaultAvatar from "@/assets/默认用户头像.jpg";
 import defaultChannel from "@/assets/默认频道图片.jpg";
 import { ImageViewer, Toast } from "antd-mobile";
@@ -12,29 +14,76 @@ import clsx from "clsx";
 import BottomBar from "./components/BottomBar";
 import DragDownPopup from "./components/DragDownPanel";
 import CommentCard from "./components/CommentCard";
+import BottomSheet from "@/components/BottomSheetProps";
+import moreVertIcon from "@/assets/more_vert_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg";
 import { DotLoading, InfiniteScroll } from 'antd-mobile';
 import type { CommentReplyVO, CommentVO } from "@/types";
 import { fetchCommentReplies, fetchTopLevelComments } from "@/apis/commentApi";
 import { formatRelativeTime } from "@/utils";
 import useScrollToHash from "@/hooks/useScrollToHash";
-import { throttle } from "@/utils"; // 添加节流函数导入
-import { rfs } from '@/utils/rfs';
+import { lodashThrottle } from "@/utils"; // 添加节流函数导入
+// import { rfs } from '@/utils/rfs';
+import MainContainer from "../MainContainer";
+import RightSidebarContainer from "../RightSidebarContainer";
+
 
 const ArticleDetail = () => {
   const { id } = useParams<{ id: string }>();
   const [article, setArticle] = useState<ArticleDetail>();
   const navigate = useNavigate();
+  // 当前登录用户信息
+  const userInfo = useSelector((state: RootState) => state.user.userInfo);
+  const currentUserId = userInfo?.id;
+  const isArticleAuthor = article?.user.id === currentUserId;
+
+  // 删除弹层状态
+  const [showDeleteSheet, setShowDeleteSheet] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  // 处理删除文章
+  const handleDeleteArticle = async () => {
+    if (!article || isDeleting) return;
+    setIsDeleting(true);
+    Toast.show({ icon: 'loading', content: '删除中...', position: 'bottom' });
+    try {
+      await deleteArticle(article.id);
+      Toast.show({ content: '删除成功', position: 'bottom' });
+      setShowDeleteSheet(false);
+      // 延迟返回上一页
+      setTimeout(() => {
+        navigate(-1);
+      }, 500);
+    } catch {
+      Toast.show({ icon: 'fail', content: '删除失败', position: 'bottom' });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   // 吸顶检测相关ref和state
-  const headerRef = useRef<HTMLDivElement>(null);
+  // const headerRef = useRef<HTMLDivElement>(null);
   const commentTitleRef = useRef<HTMLDivElement>(null);
   const [isHeaderSticky, setIsHeaderSticky] = useState(false);
-  const [isCommentTitleSticky, setIsCommentTitleSticky] = useState(false);
+  // const [isCommentTitleSticky, setIsCommentTitleSticky] = useState(false);
+
 
   useEffect(() => {
     if (id) {
-      getArticleDetail(Number(id)).then(setArticle);
+      getArticleDetail(Number(id)).then(({ data }) => {
+        if (!data) return;
+        setArticle(data);
+        // 点赞状态和文章数据同时设置，避免额外一次渲染
+        setIsLiked(data.isLiked);
+        setDisplayLikeCount(data.likeCount);
+        setHasComments(data.commentCount > 0);
+      });
     }
+    // 组件卸载时清理点赞节流定时器
+    return () => {
+      if (likeTimerRef.current) {
+        clearTimeout(likeTimerRef.current);
+      }
+    };
   }, [id]);
   // 文章内容段落分割
   const content = useMemo(() => {
@@ -45,14 +94,14 @@ const ArticleDetail = () => {
   /**距离检测吸顶*/
   useEffect(() => {
     // 使用节流优化滚动事件处理
-    const handleScroll = throttle(() => {
+    const handleScroll = lodashThrottle(() => {
       // 使用window.scrollY检测页面滚动位置，性能更好
       setIsHeaderSticky(window.scrollY > 0);
 
       // 评论标题元素距离视口x轴的距离小于或等于155px(第一个吸顶元素的高度)时吸顶
-      if (commentTitleRef.current) {
-        setIsCommentTitleSticky(commentTitleRef.current.getBoundingClientRect().top <= rfs(156));
-      }
+      // if (commentTitleRef.current) {
+      //   setIsCommentTitleSticky(commentTitleRef.current.getBoundingClientRect().top <= rfs(156));
+      // }
     }, 16); // 约60fps
 
     window.addEventListener("scroll", handleScroll);
@@ -70,37 +119,63 @@ const ArticleDetail = () => {
     duration: 300
   });
 
+  // 管理点赞状态和数量，直接从 article prop 初始化
+  // 管理点赞状态和数量（点赞操作乐观更新使用）
+  const [isLiked, setIsLiked] = useState<boolean>(false);
+  const [displayLikeCount, setDisplayLikeCount] = useState<number>(0);
+  // loading 状态
+  const loadingRef = useRef<boolean>(false);
 
-  /**点赞事件*/
+  // 点赞节流锁（锁本身不需要触发渲染，用 ref 存）
+  const likeCoolingRef = useRef<boolean>(false);
+  const likeTimerRef = useRef<number | null>(null);
+
+  // 处理点赞图标点击
+  // 节流锁用 ref（不需要触发渲染），业务逻辑直接读 state（每次 render 重建函数 = 闭包永远最新）
   const handleClickLike = async () => {
+    if (likeCoolingRef.current) return;
+    if (loadingRef.current) return;
     if (!article) return;
 
-    triggerAnimationLikeIcon(); // 触发动画
+    // 进入冷却
+    likeCoolingRef.current = true;
+    likeTimerRef.current = window.setTimeout(() => {
+      likeCoolingRef.current = false;
+      likeTimerRef.current = null;
+    }, 400);
 
-    const previousIsLiked = isLiked;
-    const previousDisplayLikeCount = displayLikeCount;
+    triggerAnimationLikeIcon();
 
-    // 乐观更新 UI
-    setIsLiked(!previousIsLiked);
-    setDisplayLikeCount(previousIsLiked ? previousDisplayLikeCount - 1 : previousDisplayLikeCount + 1);
+    // 乐观更新
+    const isLikedNow = isLiked;
+    const countNow = displayLikeCount;
+    setIsLiked(!isLikedNow);
+    setDisplayLikeCount(isLikedNow ? countNow - 1 : countNow + 1);
+
+    loadingRef.current = true;
+    Toast.show({ icon: 'loading', position: 'bottom' });
 
     try {
-      await toggleLike(article.id);
-      // 如果后端返回了新的计数，可以这里更新 displayLikeCount
-      // 例如：const response = await toggleLike(article.id); setDisplayLikeCount(response.newLikeCount);
-      // 但目前API返回void，所以依赖乐观更新
-    } catch (error) {
-      console.error("点赞/取消点赞失败", error);
+      if (isLikedNow) {
+        await unlikeArticle(article.id);
+        Toast.show({ content: '取消点赞成功', position: 'bottom' });
+      } else {
+        await likeArticle(article.id);
+        Toast.show({ content: '点赞成功', position: 'bottom' });
+      }
+    } catch {
       Toast.show({
-        content: previousIsLiked ? '取消点赞失败' : '点赞失败',
+        icon: 'fail',
+        content: isLikedNow ? '取消点赞失败' : '点赞失败',
         position: 'bottom',
       });
-      // API调用失败，回滚 UI 状态
-      setIsLiked(previousIsLiked);
-      setDisplayLikeCount(previousDisplayLikeCount);
+      setIsLiked(isLikedNow);
+      setDisplayLikeCount(countNow);
+    } finally {
+      loadingRef.current = false;
     }
   };
-
+  const [favoriteIsHover, setFavoriteIsHover] = useState(false);
 
   /**使用自定义Hook管理关注按钮点击动画*/
   const { getModuleAnimationClassName: getModuleAnimationClassNameFollowBtn, triggerAnimation: triggerAnimationFollowBtn } = useClickAnimation({
@@ -119,6 +194,12 @@ const ArticleDetail = () => {
 
   /**分享事件*/
   const handleClickShare = () => {
+    navigator.clipboard.writeText(import.meta.env.VITE_BASE_URL + `/article/${article?.id}`);
+    Toast.show({
+      content: '分享链接已复制',
+      position: 'bottom',
+    });
+    console.log('分享图标点击事件触发');
     triggerAnimationShareBtn();
   };
 
@@ -128,25 +209,8 @@ const ArticleDetail = () => {
     return formatRelativeTime(article?.createTime || '');
   }, [article?.createTime]);
 
-  // 管理点赞状态和数量，直接从 article prop 初始化
-  const [isLiked, setIsLiked] = useState<boolean>(false);
-  const [displayLikeCount, setDisplayLikeCount] = useState<number>(0);
 
-  // 当文章数据加载完成时，初始化点赞状态
-  useEffect(() => {
-    if (article) {
-      setIsLiked(article.isLiked);
-      setDisplayLikeCount(article.likeCount);
-    }
-  }, [article]);
-
-  // 根据文章表的评论数量判断是否存在评论
   const [hasComments, setHasComments] = useState(false)
-  useEffect(() => {
-    if (article?.commentCount) {
-      setHasComments(article.commentCount > 0)
-    }
-  }, [article?.commentCount])
 
   const [comments, setComments] = useState<CommentVO[]>([])
   const [page, setPage] = useState(1)
@@ -158,18 +222,20 @@ const ArticleDetail = () => {
     if (!article || loading || !hasMore) return
     setLoading(true)
     try {
-      const res = await fetchTopLevelComments({ articleId: article.id, page })
-      // setComments(prev => [...prev, ...res])
+      const { data } = await fetchTopLevelComments({ articleId: article.id, page })
+      const list = data ?? []
+      if (list.length === 0) return
+      // setComments(prev => [...prev, ...list])
       // 如果返回的评论id虚拟回显已经在replies回显了，就不添加
       setComments(prev => {
         // 创建一个现有回复ID的集合，用于快速查找
         const existingIds = new Set(prev.map(reply => reply.id));
         // 过滤出新的回复（不在现有回复列表中的）
-        const newRes = res.filter(reply => !existingIds.has(reply.id));
+        const newRes = list.filter(reply => !existingIds.has(reply.id));
         // 只添加新的回复
         return [...prev, ...newRes];
       })
-      setHasMore(res.length === 15)
+      setHasMore(list.length === 15)
       setPage(prev => prev + 1)
     } finally {
       setLoading(false)
@@ -269,7 +335,8 @@ const ArticleDetail = () => {
   const [replies, setReplies] = useState<CommentReplyVO[]>([])
   // 添加回复列表的分页状态
   const [repliesPage, setRepliesPage] = useState(1)
-  const [replyTarget, setReplyTarget] = useState<CommentReplyVO | null>(null)
+  const [isReplyBottomBarActive, setIsReplyBottomBarActive] = useState(false);
+  const [replyTarget, setReplyTarget] = useState<CommentReplyVO | CommentVO | null>(null)
 
   // 处理查看所有回复
   const loadReplies = useCallback(async () => {
@@ -277,17 +344,18 @@ const ArticleDetail = () => {
     if (!pepliesPopupComment || !repliesHasMore) return;
 
     try {
-      const res = await fetchCommentReplies({ parentId: pepliesPopupComment.id, page: repliesPage });
+      const { data } = await fetchCommentReplies({ parentId: pepliesPopupComment.id, page: repliesPage });
+      const list = data ?? []
       // 如果返回的评论id虚拟回显已经在replies回显了，就不添加
       setReplies(prev => {
         // 创建一个现有回复ID的集合，用于快速查找
         const existingIds = new Set(prev.map(reply => reply.id));
         // 过滤出新的回复（不在现有回复列表中的）
-        const newReplies = res.filter(reply => !existingIds.has(reply.id));
+        const newReplies = list.filter(reply => !existingIds.has(reply.id));
         // 只添加新的回复
         return [...prev, ...newReplies];
       })
-      setRepliesHasMore(res.length === 15)
+      setRepliesHasMore(list.length === 15)
       setRepliesPage(prev => prev + 1)
     } catch (error) {
       // 添加错误处理
@@ -335,244 +403,332 @@ const ArticleDetail = () => {
     ));
   }, [pepliesPopupComment]);
 
+  // 从主评论列表中移除已删除的评论
+  const handleDeleteFromMainComments = useCallback((commentId: number) => {
+    setComments(prev => prev.filter(c => c.id !== commentId));
+  }, []);
+
+  // 从回复列表中移除已删除的回复
+  const handleDeleteFromReplies = useCallback((replyId: number) => {
+    setReplies(prev => prev.filter(r => r.id !== replyId));
+  }, []);
+  const articleDetailPageRef = useRef<HTMLDivElement>(null);
   return (
-    <div className={styles.articleDetailPage}>
-      {/* 站位 position: fixed; */}
-      <div
-        ref={headerRef}
-        style={{ height: rfs(155) }}></div>
-      {/* 头部吸顶（用距离检测切换类名） */}
-      <div
-        className={clsx(styles.header
-          , isHeaderSticky && !isCommentTitleSticky && styles.StickyActive
-        )}>
-        <div className={styles.back}
-          onClick={() => window.history.back()}>
-          <svg className={styles.backIcon} viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="4385" ><path d="M376.235 512l356.382-356.382c15.621-15.621 15.621-40.948 0-56.568-15.621-15.621-40.947-15.621-56.568 0L291.383 483.716c-15.621 15.621-15.621 40.947 0 56.568L676.049 924.95c15.621 15.621 40.947 15.621 56.568 0s15.621-40.947 0-56.568L376.235 512z" p-id="4386"></path></svg>
-        </div>
-        <div className={styles.channel} onClick={e => {
-          e.stopPropagation()
-          navigate(`/channel/${article?.channel.id}`);
-        }}>
-          {/* src\assets\默认用户头像.jpg */}
-          {/* src\pages\ArticleDetail\index.tsx */}
-          <img className={styles.channelImg} src={article?.channel.imageUrl || defaultChannel} alt="channel" loading="lazy" />
-          <span className={styles.channelName}>{article?.channel.channelname}</span>
-          <svg className={styles.channelIcon} viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="4873" ><path d="M647.765 512L291.383 155.618c-15.621-15.621-15.621-40.948 0-56.568 15.621-15.621 40.947-15.621 56.568 0l384.666 384.666c15.621 15.621 15.621 40.947 0 56.568L347.951 924.95c-15.621 15.621-40.947 15.621-56.568 0s-15.621-40.947 0-56.568L647.765 512z" p-id="4874"></path></svg>
-        </div>
-      </div>
-      {/* 文章卡片 */}
-      <div
-        className={styles.articleCard}>
-        {/* 用户信息 */}
-        <div className={styles.userInfo}>
-          {/* 头像 */}
-          <img className={styles.avatar} src={article?.user.image || defaultAvatar} alt="avatar" loading="lazy" />
-          {/* 用户信息 */}
-          <div className={styles.userInfoBox}>
-            {/* 用户信息top */}
-            {/* 昵称、等级、楼主标签 */}
-            <div className={styles.userMeta}>
-              <span className={styles.nickname}>{article?.user.nickname}</span>
-              {/* <span className={styles.level}>Lv.{article.user.level}</span> */}
-              {/* <span className={styles.authorTag}>楼主</span> */}
+    <MainContainer
+      content={
+        <Fragment>
+          <div className={styles.articleDetailPage} ref={articleDetailPageRef}>
+            {/* 站位 position: fixed; */}
+            {/* <div
+              className={styles.headerPlaceholder}
+              ref={headerRef}
+              style={{ height: (155 / 3.5) }}>
+            </div> */}
+            {/* 头部吸顶（用距离检测切换类名） */}
+            <div
+              className={clsx(styles.header
+                , isHeaderSticky
+                // && !isCommentTitleSticky
+                && styles.StickyActive
+              )}>
+              <div className={styles.back}
+                onClick={() => navigate(-1)}>
+                <md-ripple />
+                <svg className={styles.backIcon} viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="4385" ><path d="M376.235 512l356.382-356.382c15.621-15.621 15.621-40.948 0-56.568-15.621-15.621-40.947-15.621-56.568 0L291.383 483.716c-15.621 15.621-15.621 40.947 0 56.568L676.049 924.95c15.621 15.621 40.947 15.621 56.568 0s15.621-40.947 0-56.568L376.235 512z" p-id="4386"></path></svg>
+              </div>
+              <div className={styles.channel} onClick={e => {
+                e.stopPropagation()
+                navigate(`/channel/${article?.channel.id}`);
+              }}>
+                <md-ripple />
+                {/* src\assets\默认用户头像.jpg */}
+                {/* src\pages\ArticleDetail\index.tsx */}
+                <img className={styles.channelImg} src={article?.channel.imageUrl || defaultChannel} alt="channel" loading="lazy" />
+                <span className={styles.channelName}>{article?.channel.channelName}</span>
+                <svg className={styles.channelIcon} viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="4873" ><path d="M647.765 512L291.383 155.618c-15.621-15.621-15.621-40.948 0-56.568 15.621-15.621 40.947-15.621 56.568 0l384.666 384.666c15.621 15.621 15.621 40.947 0 56.568L347.951 924.95c-15.621 15.621-40.947 15.621-56.568 0s-15.621-40.947 0-56.568L647.765 512z" p-id="4874"></path></svg>
+              </div>
             </div>
-            {/* 用户信息bottom */}
-            <span className={styles.time}>{timeInfo}</span>
-          </div>
-          {/* 关注按钮 */}
-          <div className={getModuleAnimationClassNameFollowBtn(styles.followBtn, styles.iconAnimate)} onClick={handleClickFollow}>关注</div>
-        </div>
-        {/* 标题 */}
-        <div className={styles.title}>{article?.title}</div>
-        {/* 内容 */}
-        <div className={styles.content}>{content}</div>
-        {/* 图片 */}
-        {Array.isArray(article?.mediaUrls) && article?.mediaUrls.length > 0 && article?.mediaType === 1 && (
-          <div className={styles.images}>
-            {article.mediaUrls.map(imgUrl => (
-              <div className={styles.imageItem} key={imgUrl}>
-                <div className={styles.imageBox} key={imgUrl}>
-                  <img key={imgUrl}
-                    src={imgUrl}
-                    onClick={() => ImageViewer.Multi.show({
-                      images: article.mediaUrls,
-                      defaultIndex: article.mediaUrls.findIndex(image => image === imgUrl),
-                    })}
-                    alt="cover" loading="lazy" />
-                  <div className={styles.imageMask}></div>
+            {/* 文章卡片 */}
+            <div
+              className={styles.articleCard}>
+              {/* 用户信息 */}
+              <div className={styles.userInfo}>
+                <Link to={`/user/${article?.user.id}`}>
+                  <div className={styles.left}
+                    style={{ position: "relative" }}>
+                    {/* <md-ripple /> */}
+                    {/* 头像 */}
+                    <img className={styles.avatar} src={article?.user.imageUrl || defaultAvatar} alt="avatar" loading="lazy" />
+                    {/* 用户信息 */}
+                    <div className={styles.userInfoBox}>
+                      {/* 用户信息top */}
+                      {/* 昵称、等级、楼主标签 */}
+                      <div className={styles.userMeta}>
+                        <span className={styles.nickname}>{article?.user.nickname}</span>
+                        {/* <span className={styles.level}>Lv.{article.user.level}</span> */}
+                        {/* <span className={styles.authorTag}>楼主</span> */}
+                      </div>
+                      {/* 用户信息bottom */}
+                      <span className={styles.time}>{timeInfo}</span>
+                    </div>
+                    <md-ripple />
+                  </div>
+                </Link>
+                {/* 关注按钮和更多操作 */}
+                <div className={styles.userActions}>
+                  {!isArticleAuthor && (
+                    <div className={getModuleAnimationClassNameFollowBtn(styles.followBtn, styles.iconAnimate)} onClick={handleClickFollow}>关注</div>
+                  )}
+                  {isArticleAuthor && (
+                    <div className={styles.moreBtn} onClick={() => setShowDeleteSheet(true)}>
+                      <img src={moreVertIcon} alt="更多" />
+                    </div>
+                  )}
                 </div>
               </div>
-            ))}
-          </div>
-        )}
-        {/* 互动 */}
-        <div className={styles.cardFooter}>
-          {/* 分享 */}
-          <div className={styles.cardFooterItem} onClick={handleClickShare}>
-            <svg className={getModuleAnimationClassNameShareBtn(styles.icon, styles.iconAnimate)}
-              viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="22241" ><path d="M791.188 623.375c-55.099 0-103.843 26.675-134.439 67.684L436.89 574.158c6.804-19.66 10.681-40.683 10.681-62.658 0-25.166-4.98-49.136-13.791-71.155l220.151-112.173c30.365 43.17 80.468 71.452 137.256 71.452 92.681 0 167.813-75.133 167.813-167.813C959 139.132 883.868 64 791.188 64s-167.813 75.132-167.813 167.813c0 7.291 0.622 14.421 1.524 21.467L388.838 373.56c-34.494-33.278-81.336-53.845-133.052-53.845C149.866 319.714 64 405.579 64 511.5c0 105.92 85.866 191.786 191.786 191.786 55.136 0 104.696-23.399 139.681-60.649l230.151 122.374c-1.343 8.551-2.243 17.249-2.243 26.177 0 92.68 75.133 167.813 167.813 167.813C883.868 959 959 883.867 959 791.188c0-92.681-75.132-167.813-167.812-167.813z m0-479.464c48.469 0 87.902 39.432 87.902 87.902s-39.432 87.902-87.902 87.902-87.902-39.433-87.902-87.902 39.432-87.902 87.902-87.902zM255.786 623.375c-61.688 0-111.875-50.187-111.875-111.875s50.187-111.875 111.875-111.875S367.661 449.812 367.661 511.5s-50.187 111.875-111.875 111.875z m535.402 255.714c-48.469 0-87.902-39.432-87.902-87.902s39.432-87.902 87.902-87.902 87.902 39.432 87.902 87.902-39.433 87.902-87.902 87.902z" p-id="22242"></path></svg>
-            <span className={styles.cardFooterItemText}>分享</span>
-          </div>
-          {/* 点赞 */}
-          <div className={clsx(styles.cardFooterItem, {
-            [styles.cardFooterItemLiked]: isLiked
-          })} onClick={handleClickLike}>
-            <svg
-              className={getModuleAnimationClassNameLikeIcon(styles.icon, styles.iconAnimate)}
-              viewBox="0 0 1024 1024"
-              version="1.1"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path d="M795.769 342.896c-0.007 0 0.005 0 0 0H685.4c-0.849 0-1.489-0.69-1.262-1.508 4.144-14.865 21.546-84.656 4.471-153.887C668.02 104.026 601.913 64.003 542.469 64c-32.186-0.002-62.412 11.729-82.415 34.647-56.944 65.247-19.396 88.469-52.796 175.756-28.589 74.718-96.736 94.832-115.814 99.091l-5.188 1.037h-93.46c-70.692 0-128 57.308-128 128V816c0 70.692 57.308 128 128 128h511.09c88.992 0 166.321-61.153 186.831-147.751l60.745-256.479c23.799-100.487-52.431-196.874-155.693-196.874zM144.795 816V502.531c0-26.467 21.532-48 48-48h48V864h-48c-26.468 0-48-21.533-48-48z m728.82-294.667l-60.746 256.479C800.851 828.559 756.034 864 703.885 864h-383.09V448.497c38.811-11.046 123.048-45.847 161.181-145.505 18.542-48.459 20.521-83.044 21.966-108.297 1.396-24.407 1.511-26.401 16.385-43.444 3.904-4.473 12.387-7.252 22.139-7.251 24.457 0.001 57.065 16.412 68.472 62.659 9.14 37.052 3.955 76.38-0.277 97.734-5.33 22.173-17.249 50.663-28.257 74.365-9.891 21.296 5.923 45.558 29.402 45.32l116.708-1.184h67.256c24.607 0 47.478 11.072 62.745 30.379 15.267 19.308 20.771 44.115 15.1 68.06z" ></path>
-            </svg>
-            <span className={styles.cardFooterItemText}>
-              {displayLikeCount > 0 ? displayLikeCount : '赞'}
-            </span>
-          </div>
-        </div>
-      </div>
-      {/* 评论区 */}
-      <div id="comment-section" className={styles.commentSection}>
-        {/* 评论区标题吸顶（用距离检测切换类名） */}
-        <div ref={commentTitleRef} className={clsx(styles.commentTitle, isCommentTitleSticky && styles.StickyActive)}>
-          <div className={styles.commentViewFilter}>
-            <span className={clsx(styles.commentViewFilterItem, styles.active)}>全部回复</span>
-            <span className={styles.commentViewFilterItem}>楼主回复</span>
-          </div>
-          {/* 评论显示模式 */}
-          <div className={styles.commentMode}>
-            <div className={styles.commentModeItem}>热门</div>
-            <div className={clsx(styles.commentModeItem, styles.active)}>正序</div>
-            <div className={styles.commentModeItem}>倒序</div>
-          </div>
-        </div>
-        {/* 评论列表 */}
-        {hasComments ? (
-          <div className={styles.commentList}>
-            {comments.map((comment) => (
-              <CommentCard
-                key={comment.id}
-                comment={comment}
-                articleAuthorId={article?.user.id}
-                onViewAllReplies={handleViewReplies}
-                articleId={article!.id}
-                onClickCommentCard={(comment: CommentVO) => {
-                  // 弹出BottomBar，并传入评论信息
-                  setCommentTarget(comment);
-                  // 激活BottomBar输入框
-                  setIsBottomBarActive(true);
-                }}
-              />
-            ))}
-            <InfiniteScroll loadMore={loadComments} hasMore={hasMore}>
-              {hasMore ? (
-                <>
-                  <span>Loading</span>
-                  <DotLoading />
-                </>
-              ) : (
-                <div className={styles.noMore}>
-                  <div></div>
-                  <span> 已加载全部回复 </span>
-                  <div></div>
+              {/* 标题 */}
+              <div className={styles.title + ' text-18'}>{article?.title}</div>
+              {/* 内容 */}
+              <div className={styles.content}>{content}</div>
+              {/* 图片 */}
+              {Array.isArray(article?.mediaUrls) && article?.mediaUrls.length > 0 && article?.mediaType === 1 && (
+                <div className={styles.images}>
+                  {article.mediaUrls.map(imgUrl => (
+                    <div className={styles.imageItem} key={imgUrl}>
+                      <div className={styles.imageBox} key={imgUrl}>
+                        <img key={imgUrl}
+                          src={imgUrl}
+                          onClick={() => ImageViewer.Multi.show({
+                            images: article.mediaUrls,
+                            defaultIndex: article.mediaUrls.findIndex(image => image === imgUrl),
+                          })}
+                          alt="cover" loading="lazy" />
+                        <div className={styles.imageMask}></div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
-            </InfiniteScroll>
-          </div>
-        ) : (
-          <div className={styles.empty}>暂无评论，快来发一条吧！</div>
-        )}
-      </div>
-      {/* 底部输入栏 */}
-      {/* 移动到底部的DragDownPopup组件中，当不在弹窗中时显示主评论输入栏 */}
-      {/* {!showRepliesPopup && ( */}
-      <BottomBar
-        isInputActive={isBottomBarActive}
-        articleId={article?.id}
-        CommentTarget={CommentTarget}
-        onSendSuccess={handleSendSuccess}
-        onInputActiveChange={setIsBottomBarActive}
-        onClose={() => {
-          setCommentTarget(null);
-          setIsBottomBarActive(false);
-        }}
-      />
-      {/* )} */}
-
-      {/* 回复列表弹窗 */}
-      {pepliesPopupComment && (
-        <DragDownPopup
-          visible={showRepliesPopup}
-          onClose={handleCloseRepliesPopup}
-          title={`回复列表 (${pepliesPopupComment.replyCount}条)`}
-        >
-          <div className={styles.repliesList}>
-            {/* 原评论 */}
-            <div className={styles.originalCommentWrapper}>
-              <CommentCard
-                comment={pepliesPopupComment!}
-                onClickCommentCard={(comment: CommentVO) => {
-                  // 弹出BottomBar，并传入评论信息
-                  setCommentTarget(comment);
-                  // 激活BottomBar输入框
-                  setIsBottomBarActive(true);
-                }}
-                articleAuthorId={article?.user.id}
-                preview={false}
-                articleId={article!.id}
-              />
-            </div>
-
-            {/* 回复列表 */}
-            <div className={styles.repliesContainer}>
-              {replies.map((reply) => (
-                <CommentCard
-                  key={reply.id}
-                  comment={reply}
-                  articleAuthorId={article?.user.id}
-                  onClickReplyCard={(comment: CommentReplyVO) => {
-                    // 弹出BottomBar，并传入评论信息
-                    setReplyTarget(comment);
-                    // 激活BottomBar输入框
-                    setIsBottomBarActive(true);
+              {/* 互动 */}
+              <div className={styles.cardFooter}>
+                {/* 分享 */}
+                <div className={styles.cardFooterItem} onClick={handleClickShare}>
+                  <md-ripple />
+                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                    className={getModuleAnimationClassNameShareBtn(styles.icon, styles.iconAnimate)}
+                  >
+                    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                    <path d="M13 4v4c-6.575 1.028 -9.02 6.788 -10 12c-.037 .206 5.384 -5.962 10 -6v4l8 -7l-8 -7" />
+                  </svg>
+                  <span className={styles.cardFooterItemText}></span>
+                </div>
+                {/* 点赞 detail */}
+                <div className={clsx(styles.cardFooterItem,
+                  styles.favorite,
+                  {
+                    [styles['is-active']]: isLiked,
+                    [styles['is-hover']]: favoriteIsHover,
+                  })}
+                  onClick={handleClickLike}
+                  // 鼠标悬停时添加hover类名
+                  onPointerEnter={(e) => {
+                    console.log('onPointerEnter ', e.pointerType);
+                    if (e.pointerType !== "mouse") return;
+                    setFavoriteIsHover(true);
                   }}
-                  articleId={article!.id}
-                />
-              ))}
-              <InfiniteScroll loadMore={loadReplies} hasMore={repliesHasMore}>
-                {repliesHasMore ? (
-                  <>
-                    <span>Loading</span>
-                    <DotLoading />
-                  </>
-                ) : (
-                  <div className={styles.noMore}>
-                    <div></div>
-                    <span> 已加载全部回复 </span>
-                    <div></div>
-                  </div>
-                )}
-              </InfiniteScroll>
-            </div>
-          </div>
+                  onPointerLeave={(e) => {
+                    console.log('onPointerLeave ', e.pointerType);
+                    if (e.pointerType !== "mouse") return;
+                    setFavoriteIsHover(false);
+                  }}>
 
-          <BottomBar
-            CommentTarget={pepliesPopupComment}
-            replyTarget={replyTarget}
-            articleId={article?.id}
-            onReplySendSuccess={handleReplySendSuccess}
-            isInputActive={isBottomBarActive}
-            onInputActiveChange={setIsBottomBarActive}
-            onClose={() => {
-              setCommentTarget(null);
-              setReplyTarget(null);
-              setIsBottomBarActive(false);
-            }}
-          />
-        </DragDownPopup>
-      )}
-    </div >
+                  <md-ripple></md-ripple>
+                  <span
+                    className={clsx(
+                      getModuleAnimationClassNameLikeIcon(styles.icon, styles.iconAnimate))}
+                  >favorite</span>
+                  <span className={styles.cardFooterItemText}>
+                    {displayLikeCount > 0 ? displayLikeCount : ''}
+                  </span>
+                </div>
+              </div>
+            </div>
+            {/* 评论区 */}
+            <div id="comment-section" className={styles.commentSection} >
+              {/* 评论区标题吸顶（用距离检测切换类名） */}
+              <div ref={commentTitleRef} className={clsx(styles.commentTitle
+                // , isCommentTitleSticky && styles.StickyActive
+              )}>
+                <div className={styles.commentViewFilter}>
+                  <span className={clsx(styles.commentViewFilterItem, styles.active)}>全部回复</span>
+                  <span className={styles.commentViewFilterItem}>楼主回复</span>
+                </div>
+                {/* 评论显示模式 */}
+                <div className={styles.commentMode}>
+                  <div className={styles.commentModeItem}>热门</div>
+                  <div className={clsx(styles.commentModeItem, styles.active)}>正序</div>
+                  <div className={styles.commentModeItem}>倒序</div>
+                </div>
+              </div>
+              {/* 评论列表 */}
+              {hasComments ? (
+                <div className={styles.commentList}>
+                  {comments.map((comment) => (
+                    <CommentCard
+                      key={comment.id}
+                      comment={comment}
+                      articleAuthorId={article?.user.id}
+                      onViewAllReplies={handleViewReplies}
+                      articleId={article!.id}
+                      onClickCommentCard={() => {
+                        // 弹出BottomBar，并传入评论信息
+                        setCommentTarget(comment);
+                        // 激活BottomBar输入框
+                        setIsBottomBarActive(true);
+                      }}
+                      onDeleteSuccess={handleDeleteFromMainComments}
+
+                    />
+                  ))}
+                  <InfiniteScroll loadMore={loadComments} hasMore={hasMore}>
+                    {hasMore ? (
+                      <>
+                        <span>Loading</span>
+                        <DotLoading />
+                      </>
+                    ) : (
+                      <div className={styles.noMore}>
+                        <div></div>
+                        <span> 已加载全部回复 </span>
+                        <div></div>
+                      </div>
+                    )}
+                  </InfiniteScroll>
+                </div>
+              ) : (
+                <div className={styles.empty}>暂无评论，快来发一条吧！</div>
+              )}
+            </div>
+            {/* 底部输入栏 */}
+            {/* 移动到底部的DragDownPopup组件中，当不在弹窗中时显示主评论输入栏 */}
+            {/* {!showRepliesPopup && ( */}
+            <BottomBar
+              isInputActive={isBottomBarActive}
+              articleId={article?.id}
+              CommentTarget={CommentTarget}
+              onSendSuccess={handleSendSuccess}
+              onInputActiveChange={setIsBottomBarActive}
+              onClose={() => {
+                setCommentTarget(null);
+                setIsBottomBarActive(false);
+              }}
+            />
+            {/* )} */}
+
+            {/* 删除文章弹层 */}
+            <BottomSheet visible={showDeleteSheet} onClose={() => setShowDeleteSheet(false)} style={{ maxWidth: '756px' }}>
+              <div className={styles.deleteSheetContent}>
+
+                <button
+                  className={styles.deleteConfirmBtn}
+                  onClick={handleDeleteArticle}
+                  disabled={isDeleting}
+                >
+                  {isDeleting ? '删除中...' : '删除'}
+                </button>
+                <button
+                  className={styles.deleteCancelBtn}
+                  onClick={() => setShowDeleteSheet(false)}
+                  disabled={isDeleting}
+                >
+                  取消
+                </button>
+              </div>
+            </BottomSheet>
+
+            {/* 回复列表弹窗 */}
+            {pepliesPopupComment && (
+              <DragDownPopup
+                visible={showRepliesPopup}
+                onClose={handleCloseRepliesPopup}
+                title={`回复列表 (${pepliesPopupComment.replyCount}条)`}
+              >
+                <div className={styles.repliesList}>
+                  {/* 原评论 */}
+                  <div className={styles.originalCommentWrapper}>
+                    <CommentCard
+                      comment={pepliesPopupComment!}
+                      onClickCommentCard={() => {
+                        // 弹出BottomBar，并传入评论信息
+                        setReplyTarget(pepliesPopupComment!);
+                        // 激活BottomBar输入框
+                        setIsReplyBottomBarActive(true);
+                      }}
+                      articleAuthorId={article?.user.id}
+                      preview={false}
+                      articleId={article!.id}
+                      onDeleteSuccess={(id) => {
+                        handleDeleteFromMainComments(id);
+                        handleCloseRepliesPopup();
+                      }}
+                    />
+                  </div>
+
+                  {/* 回复列表 */}
+                  <div className={styles.repliesContainer}>
+                    {replies.map((reply) => (
+                      <CommentCard
+                        key={reply.id}
+                        comment={reply}
+                        articleAuthorId={article?.user.id}
+                        onClickCommentCard={() => {
+                          // 弹出BottomBar，并传入评论信息
+                          setReplyTarget(reply);
+                          // 激活BottomBar输入框
+                          setIsReplyBottomBarActive(true);
+                        }}
+                        articleId={article!.id}
+                        onDeleteSuccess={handleDeleteFromReplies}
+                      />
+                    ))}
+                    <InfiniteScroll loadMore={loadReplies} hasMore={repliesHasMore}>
+                      {repliesHasMore ? (
+                        <>
+                          <span>Loading</span>
+                          <DotLoading />
+                        </>
+                      ) : (
+                        <div className={styles.noMore}>
+                          <div></div>
+                          <span> 已加载全部回复 </span>
+                          <div></div>
+                        </div>
+                      )}
+                    </InfiniteScroll>
+                  </div>
+                </div>
+
+                <BottomBar
+                  CommentTarget={pepliesPopupComment}
+                  replyTarget={replyTarget}
+                  articleId={article?.id}
+                  onReplySendSuccess={handleReplySendSuccess}
+                  isInputActive={isReplyBottomBarActive}
+                  onInputActiveChange={setIsReplyBottomBarActive}
+                  onClose={() => {
+                    setCommentTarget(null);
+                    setReplyTarget(null);
+                    setIsReplyBottomBarActive(false);
+                  }}
+                />
+              </DragDownPopup>
+            )}
+          </div >
+        </Fragment >
+      }
+      sidebar={< RightSidebarContainer > <div></div></RightSidebarContainer >}
+    >
+    </MainContainer >
   );
 };
 

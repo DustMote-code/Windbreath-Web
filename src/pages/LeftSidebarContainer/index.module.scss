@@ -1,0 +1,41 @@
+.leftSidebarContainer {
+  display: none;
+  min-height: 100vh;
+
+  .leftSidebarContent {
+    height: calc(100vh - 56px);
+    position: sticky;
+    // border-right: 1px solid var(--system-quinary); 
+    backdrop-filter: var(--glass-material-backdrop-filter);
+    top: 56px;
+  }
+
+  @media (min-width: 768px) {
+    display: block;
+
+    .leftSidebarContent {
+      padding: 8px;
+      padding-top: 12px;
+    }
+  }
+
+  @media (min-width: 1200px) {
+    .leftSidebarContent {
+      display: block;
+      padding: 12px;
+    }
+  }
+}
+
+:root {
+  .styled-scrollbars {
+    scrollbar-color: transparent transparent;
+    scrollbar-width: thin;
+    scrollbar-gutter: stable;
+    --scrollbar-background: var(--styled-scrollbar-background);
+  }
+
+  --color-neutral-background: #0E1113;
+  --styled-scrollbar-background: var(--color-neutral-background);
+
+}

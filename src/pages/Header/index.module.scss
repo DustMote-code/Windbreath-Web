@@ -1,0 +1,28 @@
+.header {
+  height: 56px;
+  position: sticky;
+  top: 0;
+  left: 0;
+  right: 0;
+  border-bottom: var(--glass-material-border);
+  backdrop-filter: var(--glass-material-backdrop-filter);
+  background-color: var(--glass-material-background);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1;
+  padding: 0 16px;
+
+  .center {
+    flex: 0 1 632px;
+    min-width: 0;
+    display: flexbox;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+  }
+
+  @media screen and (min-width: 768px) {
+    display: none;
+  }
+}

@@ -1,0 +1,26 @@
+.mainContainer {
+
+  .content {
+    width: 100%;
+    border-left: 1px solid var(--system-quinary);
+    border-right: 1px solid var(--system-quinary);
+  }
+
+  .sidebar {
+    display: none;
+  }
+
+  gap: 1.5rem; //1rem=16px 1.5rem=24px 
+  flex: 1 1 0%;
+  display: grid;
+  max-width: calc(756px + 316px + 24px);
+  grid-template-columns: minmax(0, 1fr);
+
+  @media (min-width: 960px) {
+    grid-template-columns: minmax(0, 756px) minmax(0, 316px);
+
+    .sidebar {
+      display: inline-block;
+    }
+  }
+}

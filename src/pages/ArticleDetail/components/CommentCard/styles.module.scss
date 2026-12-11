@@ -1,11 +1,13 @@
 .commentCard {
   display: flex;
   flex-direction: column;
+  position: relative;
+  cursor: pointer;
 
   padding: func.rfs(52) func.rfs(40) func.rfs(39);
 
   &+.commentCard {
-    border-top: 1px solid #f2f2f2;
+    border-top: var(--keyline-border-style);
   }
 
 
@@ -30,7 +32,6 @@
     margin-bottom: func.rfs(28);
 
     .commentNickname {
-      color: #141414;
       font-weight: 500;
       font-size: func.rfs(46);
       line-height: func.rfs(46);
@@ -47,7 +48,7 @@
     .authorTag {
       height: func.rfs(46);
       padding: 0 func.rfs(10);
-      border: func.rfs(2) solid #a1b8f7;
+      border: var(--keyline-border-style);
       border-radius: func.rfs(11);
       color: #3e71ff;
       font-size: func.rfs(31);
@@ -59,11 +60,13 @@
       display: flex;
       align-items: center;
       gap: func.rfs(12);
+      padding: 6px;
+      position: relative;
 
       .icon {
         width: func.rfs(51);
         height: func.rfs(51);
-        fill: #515152;
+        fill: var(--system-secondary);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -71,7 +74,7 @@
 
       .commentLikeCount {
         font-size: func.rfs(38);
-        color: #515152;
+        color: var(--system-secondary);
       }
 
       &.active {
@@ -86,7 +89,13 @@
     }
 
     .commentMore {
+      cursor: pointer;
+      position: relative;
+      padding: 6px;
+      border-radius: 100%;
+
       .icon {
+        fill: var(--system-secondary);
         width: func.rfs(55);
         height: func.rfs(55);
         display: flex;
@@ -97,9 +106,8 @@
   }
 
   .commentContent {
-    font-size: func.rfs(50);
-    color: #141414;
-    line-height: func.rfs(88);
+    font-size: 15px;
+    line-height: 25px;
     margin-left: func.rfs(133);
     // css进行换行符换行显示
     white-space: pre-wrap;
@@ -125,7 +133,7 @@
   .replyBox {
     margin-left: func.rfs(133);
     margin-top: func.rfs(24);
-    background: #f7f7f8;
+    background: var(--system-quinary);
     border-radius: func.rfs(20);
     padding: func.rfs(25) func.rfs(37);
 
@@ -135,8 +143,10 @@
       gap: func.rfs(8);
       font-size: func.rfs(50);
       line-height: func.rfs(80);
-      color: #3e3e3f;
+      color: var(--system-secondary);
       margin-bottom: func.rfs(10);
+      cursor: pointer;
+      position: relative;
 
       word-break: break-all;
       // 限制为4行高度
@@ -152,18 +162,15 @@
       }
 
       .replyNickname {
-        margin-right: func.rfs(30);
-        color: #8f8e94;
+        margin-right: 14px;
         font-weight: 500;
         white-space: nowrap;
         flex-shrink: 0;
       }
 
       .replyText {
-        color: #333;
+        color: var(--system-primary);
         flex: 1;
-
-
       }
     }
 
@@ -172,6 +179,7 @@
       font-size: func.rfs(50);
       line-height: func.rfs(66);
       cursor: pointer;
+      position: relative;
 
       &:hover {
         color: #3a5fd9;
@@ -241,4 +249,29 @@
   position: relative;
   transform: translateY(0);
   transition: transform 0.3s ease-out;
+}
+
+// 更多操作抽屉样式
+.sheetContent {
+  padding: 16px 0 24px;
+}
+
+.sheetItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 24px;
+  font-size: 16px;
+  cursor: pointer;
+  transition: background-color 0.15s;
+
+  &:active {
+    background-color: #f5f5f5;
+  }
+
+  .sheetItemIcon {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+  }
 }

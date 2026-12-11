@@ -4,7 +4,13 @@
 export type ResType<T> = {
   code: number
   message: string
-  data?: T | null;
+  data: T | null;
+}
+
+// 无 data 字段的响应体
+export type ResTypeNoData = {
+  code: number
+  message: string
 }
 
 // 错误信息

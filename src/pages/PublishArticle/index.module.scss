@@ -1,13 +1,14 @@
 .publishArticle {
   min-height: 100vh;
-  background-color: #fff;
+  // background-color: #fff;
   //设置左右边距
   padding: 0 func.rfs(40);
 
   // 输入框容器
   .titleInputContainer {
     align-items: center;
-    border-bottom: func.rfs(2) solid #ededee;
+    // border-bottom: func.rfs(2) solid #ededee;
+    border-bottom: var(--keyline-border-style);
     padding-top: func.rfs(20);
     padding-bottom: func.rfs(20);
 
@@ -31,7 +32,7 @@
       // 输入框样式
       //设置输入框占位符样式
       &::placeholder {
-        color: #b9b8be;
+        // color: #b9b8be;
         font-weight: 700;
         font-size: func.rfs(53);
         line-height: func.rfs(73);
@@ -55,7 +56,8 @@
 
   // 内容输入框容器
   .contentInputContainer {
-    border-bottom: func.rfs(2) solid #ededee;
+    // border-bottom: func.rfs(2) solid #ededee;
+    border-bottom: var(--keyline-border-style);
     padding-top: func.rfs(69);
     padding-bottom: func.rfs(86);
     margin-bottom: func.rfs(77);
@@ -79,7 +81,7 @@
       // 输入框样式
       //设置输入框占位符样式
       &::placeholder {
-        color: #b9b8be;
+        // color: #b9b8be;
         font-size: func.rfs(53);
         line-height: func.rfs(73);
       }
@@ -157,7 +159,8 @@
     .imageUploadInput {
       width: func.rfs(370);
       height: func.rfs(377);
-      background-color: #f7f7f8;
+      // background-color: #f7f7f8;
+      background-color: var(--system-quinary);
       border-radius: func.rfs(19);
       display: flex;
       justify-content: center;

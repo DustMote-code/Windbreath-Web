@@ -1,39 +1,58 @@
 @use "sass:math";
 
 .topBar {
-  position: fixed;
+  position: sticky;
   top: 0;
   left: 0;
   right: 0;
   z-index: 1;
   height: func.rfs(152);
-  width: func.rfs(1260, 0px, 1260*1.68);
   margin: 0 auto;
-  padding-top: func.rfs(60);
+  display: flex;
+  align-items: center;
   background-color: transparent; // 默认背景色透明
   transition: background-color 0.3s ease; // 添加过渡效果
+  padding-left: func.rfs(64);
+
+  svg {
+    display: block;
+  }
 
   &.scrolled {
-    background-color: #fff; // 滚动后的背景色
+    background-color: var(--glass-material-background); // 滚动后的背景色
+    border-bottom: var(--glass-material-border);
+    backdrop-filter: var(--glass-material-backdrop-filter);
   }
 
   .back {
     height: func.rfs(62);
-    margin-left: func.rfs(64);
+    fill: var(--system-primary);
   }
 }
 
 .background {
   height: func.rfs(566);
-  width: func.rfs(1260);
+  width: 100%;
   margin: 0 auto;
+
+  @media (prefers-color-scheme: light) {
+    background-color: rgb(249, 249, 249);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    background-color: rgb(51, 51, 51);
+  }
+
+  @media screen and (min-width: 768px) {
+    border-radius: 24px;
+  }
 }
 
 .userInfo {
-  width: func.rfs(1260, 0px, 1260*1.68);
+  color: var(--system-secondary);
   margin: 0 auto;
   position: relative;
-  background-color: #fff;
+  // background-color: #fff;
   padding-left: func.rfs(52);
   padding-right: func.rfs(52);
 
@@ -47,7 +66,8 @@
     justify-content: center;
     width: func.rfs(315);
     height: func.rfs(315);
-    background-color: #fff;
+    // background-color: #fff;
+    background-color: var(--page-bg);
     border-radius: 50%;
 
     img {
@@ -93,7 +113,7 @@
         border-radius: func.rfs(math.div(283, 2));
 
         .icon {
-          stroke: #fff;
+          stroke: var(--system-secondary);
         }
       }
 
@@ -122,8 +142,8 @@
   }
 
   .nickname {
+    color: var(--system-primary);
     margin-top: func.rfs(48);
-    color: #141414;
     font-size: func.rfs(63);
     font-weight: 600;
     line-height: 1;
@@ -134,7 +154,7 @@
     align-items: center;
     gap: func.rfs(20);
     margin-top: func.rfs(65);
-    color: #8f8e94;
+    // color: #8f8e94;
     font-size: func.rfs(40);
     line-height: 1;
 
@@ -147,7 +167,7 @@
   .introduction {
     margin-top: func.rfs(56);
     font-size: func.rfs(46);
-    color: #8f8e96;
+    // color: #8f8e96;
     line-height: 1;
   }
 
@@ -156,17 +176,20 @@
     gap: func.rfs(102);
     padding-top: func.rfs(69);
     padding-bottom: func.rfs(62);
-    border-bottom: #ededed func.rfs(1) solid;
-    color: #8f8e96;
-    font-size: func.rfs(44);
-    line-height: 1;
+    // border-bottom: #ededed func.rfs(1) solid;
+    // color: #8f8e96;
+    // font-size: func.rfs(44);
+    // line-height: 1;
+    font-size: 14px;
+    line-height: 16px;
 
 
     span {
       margin-right: func.rfs(25);
-      color: #141414;
-      font-size: func.rfs(60);
-      font-weight: 600;
+      // color: #141414;
+      color: var(--system-primary);
+      // font-size: func.rfs(60);
+      font-weight: 700;
     }
   }
 }
@@ -179,20 +202,31 @@
   right: 0;
   display: flex;
   align-items: center;
-  gap: func.rfs(66);
-  width: func.rfs(1260, 0px, 1260*1.68);
   height: func.rfs(138);
   margin: 0 auto;
   padding-left: func.rfs(52);
   padding-right: func.rfs(52);
-  background-color: #fff;
-  color: #8f8e94;
+  background-color: var(--page-bg);
+  // color: #8f8e94;
+  color: var(--system-secondary);
   font-size: func.rfs(46);
   line-height: 1;
+  border-bottom: var(--keyline-border-style);
+
+  &>div {
+    cursor: pointer;
+    position: relative;
+    padding: 0 10px;
+    height: 100%;
+    display: flex;
+    align-items: center;
+  }
+
 
   .active {
     position: relative;
-    color: #141414;
+    // color: #141414;
+    color: var(--system-primary);
     font-weight: 600;
 
     &::after {
@@ -215,6 +249,15 @@
   display: flex;
   flex-direction: column;
   align-items: start;
-  width: func.rfs(1260, 0px, 1260*1.68);
-  padding: func.rfs(24) func.rfs(25) 0 func.rfs(25);
+  // padding: func.rfs(24) func.rfs(25) 0 func.rfs(25);
+
+  &>div {
+    width: 100%;
+    min-height: calc(100vh - 82px);
+  }
+}
+
+// 通过 display:none 隐藏，组件保持挂载不销毁
+.hidden {
+  display: none !important;
 }

@@ -13,6 +13,8 @@ export const requestInterceptors: {
   onFulfilled: (config: InternalAxiosRequestConfig) => {
     // 在发送请求之前做些什么
     const token = getToken();
+    console.log(config.headers);
+    console.log(token);
     if (token && config.headers) {
       config.headers.Authorization = token;
     }

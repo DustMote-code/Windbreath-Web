@@ -38,3 +38,42 @@ export type UserHome = {
   introduction: string;
   createTime: string;
 }
+
+/** 已登录会话信息 */
+export type LoggedInSessionVO = {
+  /** Redis session key */
+  sessionKey: string;
+  /** 登录 IP */
+  ip: string;
+  /** IP 属地 */
+  ipRegion: string;
+  /** 操作系统 */
+  os: string;
+  /** 浏览器 */
+  browser: string;
+  /** 最后刷新时间（秒级时间戳） */
+  lastRefreshTime: number;
+}
+
+/** 会话数量达到上限时返回 */
+export type SessionLimitVO = {
+  /** 当前已登录的 session 列表 */
+  sessions: LoggedInSessionVO[];
+  /** 临时处理令牌（短时效，用于调用下线接口） */
+  tempToken: string;
+  /** 临时令牌剩余有效期（秒），前端可据此做倒计时 */
+  tempTokenExpireSeconds: number;
+  /** 最大允许设备数 */
+  maxSessions: number;
+}
+
+import type { ResType } from './Api';
+
+/** 登录成功：code = 200，data 为 LoginInfo */
+export type LoginSuccessRes = ResType<LoginInfo> & { code: 200 };
+
+/** 会话超限：code 锁定为后端实际返回值，data 为 SessionLimitVO */
+export type SessionLimitRes = ResType<SessionLimitVO> & { code: 1001 };
+
+/** login 接口的联合响应类型，靠 code 字段自动收窄 */
+export type LoginResponse = LoginSuccessRes | SessionLimitRes;

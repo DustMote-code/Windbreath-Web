@@ -1,9 +1,9 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type PluginOption } from 'vite'
 import react from '@vitejs/plugin-react'
 import compression from 'vite-plugin-compression'
 import svgr from 'vite-plugin-svgr'
 import path from 'path'
-
+import { visualizer } from "rollup-plugin-visualizer";
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   return {
@@ -13,7 +13,8 @@ export default defineConfig(({ mode }) => {
       compression({
         algorithm: 'gzip',
         ext: '.gz',
-      })
+      }),
+      visualizer() as PluginOption
     ],
     resolve: {
       alias: {
@@ -25,7 +26,7 @@ export default defineConfig(({ mode }) => {
     },
     esbuild: {
       // 根据环境决定是否删除 console 和 debugger
-      drop: mode === 'production' || mode === 'docker-production' || mode === 'linux-production' || mode === 'docker-test-local'
+      drop: mode === 'production' || mode === 'docker-production' || mode === 'surface-ubuntu' || mode === 'surface-ubuntu-sourcemap'
         ? ['console', 'debugger']
         : [],
     },

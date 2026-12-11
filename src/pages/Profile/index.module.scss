@@ -9,14 +9,13 @@ topBar.profile {
 }
 
 .topBar {
-  position: fixed;
+  position: sticky;
   top: 0;
   left: 0;
   right: 0;
   z-index: 1;
   display: flex;
   justify-content: flex-end;
-  width: func.rfs(1260, 0px, 1260*1.68);
   height: func.rfs(154);
   padding-right: func.rfs(55);
   margin: 0 auto;
@@ -25,17 +24,20 @@ topBar.profile {
     margin-top: func.rfs(38);
     height: func.rfs(65);
     width: func.rfs(72);
+    cursor: pointer;
+    fill: var(--system-secondary);
   }
 }
 
 .userInfo {
-  width: func.rfs(1260, 0px, 1260*1.68);
   margin: 0 auto;
   display: flex;
   align-items: center;
-  padding: 0 func.rfs(48);
-  margin-top: func.rfs(37);
-  margin-bottom: func.rfs(45);
+  padding-right: func.rfs(48);
+  padding-left: func.rfs(48);
+  padding-top: func.rfs(37);
+  padding-bottom: func.rfs(45);
+  position: relative;
 
   .avatar {
     width: func.rfs(169);
@@ -50,7 +52,7 @@ topBar.profile {
     display: flex;
     flex-direction: column;
     gap: func.rfs(27);
-    color: #141414;
+    // color: #141414;
 
     .nickname {
       font-size: func.rfs(58);
@@ -61,7 +63,7 @@ topBar.profile {
     .followAndFans {
       display: flex;
       gap: func.rfs(34);
-      color: #8f8e94;
+      // color: #8f8e94;
       font-size: func.rfs(37);
       line-height: 1;
     }
@@ -71,13 +73,14 @@ topBar.profile {
 .userStats {
   display: flex;
   justify-content: space-around;
-  width: func.rfs(1260, 0px, 1260*1.68);
   height: func.rfs(248);
   margin: 0 auto;
-  background-color: #fbfbfb;
-  border-radius: func.rfs(20) func.rfs(20) 0 0;
+  // background-color: #fbfbfb;
+  // border-radius: func.rfs(20) func.rfs(20) 0 0;
 
   .userStatsItem {
+    width: 100%;
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -88,24 +91,25 @@ topBar.profile {
     .Count {
       font-size: func.rfs(58);
       font-weight: 500;
-      color: #141414;
+      // color: #141414;
     }
 
     .Name {
       font-size: func.rfs(36);
-      color: #515152;
+      // color: #515152;
+      color: var(--system-secondary);
     }
   }
 }
 
 .functionArea {
-  width: func.rfs(1260, 0px, 1260*1.68);
   padding: 0 func.rfs(25);
   margin: 0 auto;
-  background-color: #f7f7f8;
+  // background-color: #f7f7f8;
 
   .commonFunction {
-    background-color: #fff;
+    // background-color: #fff;
+    background-color: var(--system-quinary);
     border-radius: func.rfs(31);
     padding-top: func.rfs(59);
     padding-bottom: func.rfs(59);
@@ -116,7 +120,7 @@ topBar.profile {
       margin-bottom: func.rfs(63);
       font-size: func.rfs(50);
       font-weight: 500;
-      color: #141414;
+      // color: #141414;
       line-height: 1;
     }
 
@@ -132,9 +136,10 @@ topBar.profile {
         align-items: center;
         justify-content: center;
         gap: func.rfs(28);
+        position: relative;
 
         font-size: func.rfs(36);
-        color: #141414;
+        // color: #141414;
         line-height: 1;
 
         .Icon {

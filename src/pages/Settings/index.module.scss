@@ -3,17 +3,16 @@
   flex-direction: column;
   width: 100%;
   min-height: 100vh;
-  background-color: #f7f7f8;
 
   .placeholder {
     height: func.rfs(151);
   }
 
   .header {
-    position: fixed;
+    position: sticky;
     height: func.rfs(151);
     width: 100%;
-    background-color: #fff;
+    background-color: var(--system-quinary);
 
     .icon {
       position: absolute;
@@ -21,6 +20,7 @@
       margin-top: func.rfs(42);
       height: func.rfs(63);
       width: func.rfs(63);
+      fill: var(--system-primary);
     }
 
     .title {
@@ -29,13 +29,13 @@
       top: func.rfs(42);
       transform: translateX(-50%);
       font-size: func.rfs(49);
-      color: #141414;
+
       line-height: 1;
     }
   }
 
   .settingsSection {
-    width: func.rfs(1260);
+    width: 100%;
     margin: func.rfs(53) auto;
 
 
@@ -43,7 +43,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      background-color: #fff;
+      background-color: var(--system-quinary);
       height: func.rfs(169);
       color: #fd3b2d;
       font-size: func.rfs(52);

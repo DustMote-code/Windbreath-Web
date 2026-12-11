@@ -14,11 +14,13 @@
     "build-storybook": "storybook build"
   },
   "dependencies": {
+    "@material/web": "^2.5.0",
     "@reduxjs/toolkit": "^2.8.2",
     "antd-mobile": "^5.39.0",
     "antd-mobile-icons": "^0.3.0",
     "axios": "^1.10.0",
     "clsx": "^2.1.1",
+    "colorthief": "^3.5.0",
     "react": "^18.0.0",
     "react-dom": "^18.0.0",
     "react-quill": "^2.0.0",
@@ -48,6 +50,7 @@
     "json-server": "^1.0.0-beta.3",
     "playwright": "^1.56.1",
     "rimraf": "^6.1.0",
+    "rollup-plugin-visualizer": "^6.0.11",
     "sass": "^1.89.2",
     "storybook": "^10.0.6",
     "typescript": "~5.8.3",

@@ -5,7 +5,6 @@ import { useNavigate } from 'react-router';
 import { Toast } from 'antd-mobile';
 import { useDispatch } from 'react-redux';
 import { setToken, setUserInfo } from '@/store/modules/user';
-import type { LoginInfo } from '@/types/User';
 
 const Login = () => {
   const navigate = useNavigate();
@@ -15,18 +14,23 @@ const Login = () => {
   const [isLoginButtonDisabled, setIsLoginButtonDisabled] = useState(true);
   const dispatch = useDispatch();
   const handleLogin = () => {
-    login({ email, password }).then((data: LoginInfo) => {
-      Toast.show({ icon: 'success', content: '登录成功', });
-      dispatch(setToken(data.token));
-      // 去除UserInfo中的email和token 
-      const userInfo = {
-        ...data,
-        email: '',
-        token: ''
+    login({ email, password }).then(({ data, message, code }) => {
+      if (code == 200) {
+        Toast.show({ icon: 'success', content: '登录成功', });
+        dispatch(setToken(data?.token));
+        // 去除UserInfo中的email和token 
+        const userInfo = {
+          ...data,
+          email: '',
+          token: ''
+        }
+        dispatch(setUserInfo(userInfo));
+        navigate('/');
       }
-      dispatch(setUserInfo(userInfo));
-      navigate('/');
-    })
+    }).catch(({ data, message }) => {
+      // Toast.show({ icon: 'error', content: message || '登录失败', });
+      console.log(data);
+    });
   }
 
 

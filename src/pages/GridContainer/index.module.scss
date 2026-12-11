@@ -1,0 +1,41 @@
+.gridContainer {
+  display: grid;
+
+  --expand-duration: 250ms;
+  --collapse-duration: 300ms;
+  --expand-curve: cubic-bezier(0.65, 0, 0.35, 1);
+  --collapse-curve: cubic-bezier(0.87, 0, 0.13, 1);
+  box-sizing: border-box;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+
+
+
+
+  // @media screen and (max-width: 768px) {
+  //   padding-top: 0;
+  // }
+
+  @media (min-width: 768px) {
+    justify-content: center;
+    will-change: grid-template-columns;
+    grid-template-columns: 68px minmax(0, 1fr);
+    transition: grid-template-columns var(--transition-duration) var(--transition-curve);
+
+  }
+
+  @media (min-width: 1200px) {
+    --flex-nav-width: 230px;
+    --transition-duration: var(--expand-duration);
+    --transition-curve: var(--expand-curve);
+
+  }
+
+  @media (min-width: 1200px) {
+    justify-content: center;
+    will-change: grid-template-columns;
+    grid-template-columns: var(--flex-nav-width) minmax(0, 1144px);
+    transition: grid-template-columns var(--transition-duration) var(--transition-curve);
+  }
+
+
+}

@@ -1,28 +1,39 @@
-.channel {
-  height: 100vh;
-  background-color: #3d5366;
-}
-
 .channelTop {
-  position: fixed;
-  top: 0;
   height: func.rfs(154);
-  width: 100vw;
-
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  right: 0;
   display: flex;
+  background-color: var(--glass-material-background);
+  backdrop-filter: var(--glass-material-backdrop-filter);
+  border-bottom: var(--glass-material-border);
+
   justify-content: space-between;
   align-items: center;
   padding: 0 func.rfs(46) 0 func.rfs(64);
 
+
+
   .left {
     display: flex;
     align-items: center;
-    gap: func.rfs(46);
+    gap: 6px;
+    height: 100%;
+
+    .back {
+      position: relative;
+      cursor: pointer;
+      padding: 7px;
+      border-radius: 50%;
+    }
 
     .icon {
+      display: block;
       height: func.rfs(63);
       width: func.rfs(63);
-      fill: #ffffff; // 将SVG图标改为白色
+      fill: var(--system-secondary); // 将SVG图标改为白色
     }
 
     .channelSimpleInfo {
@@ -40,7 +51,7 @@
       }
 
       .channelName {
-        color: #FFF;
+        color: var(--system-secondary);
         font-size: func.rfs(44);
         font-weight: 400;
         line-height: func.rfs(44);
@@ -56,6 +67,56 @@
   }
 }
 
-.channelInfo {
-  height: func.rfs(707);
+.headPicArea {
+  padding-top: 20px;
+  padding-left: 16px;
+  padding-right: 16px;
+
+  .forumInfoWrapper {
+    border-radius: 16px;
+    background: linear-gradient(0deg, rgba(0, 0, 0, 0.3) 34.69%, rgba(0, 0, 0, 0) 100%);
+    padding: 20px 30px;
+
+    .forumInfo {
+      display: flex;
+      align-items: center;
+
+      .forumAvatar {
+        position: relative;
+        margin-right: 20px;
+        width: 60px;
+        height: 60px;
+        border-radius: 9px;
+      }
+
+      .forumDesc {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 167px;
+
+        .forumName {
+          font-size: 22px;
+          line-height: 26px;
+          font-weight: 500;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          max-width: 100%;
+        }
+
+        .forumData {
+          font-size: 14px;
+          line-height: 17px;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          max-width: 100%;
+          display: flex;
+          gap: 8px;
+        }
+      }
+
+    }
+  }
 }

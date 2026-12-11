@@ -10,7 +10,7 @@ const ChannelList = ({ onChannelClick }: { onChannelClick: (id: number) => void 
   const [channels, setChannels] = useState<ChannelSimple[]>([]);
   const [activeId, setActiveId] = useState<number | string | null>(null);
   useEffect(() => {
-    fetchChannelList().then(setChannels);
+    fetchChannelList().then((res) => setChannels(res.data || []));
   }, []);
 
   const handleClick = (id: number) => {
@@ -30,8 +30,8 @@ const ChannelList = ({ onChannelClick }: { onChannelClick: (id: number) => void 
           key={c.id}
           onClick={() => handleClick(c.id)}
         >
-          <img className={styles.channelImg} src={c.imageUrl || channelImage} alt={c.channelname} />
-          <span className={styles.channelName}>{c.channelname}</span>
+          <img className={styles.channelImg} src={c.imageUrl || channelImage} alt={c.channelName} />
+          <span className={styles.channelName}>{c.channelName}</span>
         </div>
       ))}
     </div>

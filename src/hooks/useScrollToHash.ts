@@ -16,6 +16,7 @@ const useScrollToHash = () => {
 
     if (targetElement) {
       console.log(`找到锚点元素: ${elementId}，准备滚动`);
+      window.scrollTo({ top: 0, behavior: 'auto' });
       requestAnimationFrame(() => {
         targetElement.scrollIntoView({
           behavior: 'smooth',

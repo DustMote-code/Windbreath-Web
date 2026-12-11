@@ -2,3 +2,137 @@
 
 // 1. 导入配置和工具（函数和混合宏）
 @use 'styles/variables';
+
+:root {
+  color-scheme: light dark;
+}
+
+/* 默认浅色主题 */
+.theme-light {
+  --bg: #ffffff;
+  --text: #222222;
+  --primary: #1677ff;
+  --card-bg: #f5f5f5;
+}
+
+/* 深色主题 */
+.theme-dark {
+  --bg: rgb(18, 19, 20);
+  --text: rgb(238, 238, 238);
+  --primary: rgb(64, 150, 255);
+  --card-bg: rgb(31, 31, 31);
+  --color-text: hsla(0, 0%, 100%, 0.8);
+  --color-text-tiny: hsla(0, 0%, 100%, 0.6);
+  --hover: rgb(40, 40, 40);
+  --color-neutral-border-weak: rgb(27, 28, 29);
+  --color-text-primary: rgb(84, 127, 255);
+  --color-text-minor: hsla(0, 0%, 100%, 0.50196);
+  --button-color-bg: #222;
+  --color-bg-raised: #161616;
+  --btn-color-primary: #4070ff;
+  --btn-background-primary: rgba(64, 112, 255, .1);
+}
+
+html body {
+  // background: var(--bg);
+  // background: rgb(11 11 11);
+  // background: var(--md-sys-color-surface-container-lowest);
+  background: var(--page-bg);
+  color: var(--system-primary);
+  font-weight: normal;
+}
+
+body {
+  color: inherit;
+  font-size: inherit;
+  font-family: inherit;
+}
+
+a {
+  color: inherit;
+}
+
+textarea {
+  color: var(--system-primary-vibrant);
+}
+
+.text-18 {
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+}
+
+
+
+/* 1. 默认跟随系统 */
+:root {
+  --page-bg: rgb(255, 255, 255);
+  --glass-material-background: rgba(245, 245, 247, 0.55);
+  --nav-sidebar-selected-state: rgba(31, 31, 31, 0.04);
+  --system-primary: rgba(0, 0, 0, 0.88);
+  --system-quinary: rgba(0, 0, 0, 0.05);
+  --system-secondary: rgba(0, 0, 0, 0.56);
+  --footer-bg: rgba(251, 251, 251);
+  --label-divider: rgba(0, 0, 0, 0.15);
+  // 毛玻璃 backdrop-filter
+  --glass-material-backdrop-filter: saturate(220%) blur(16px);
+  // --glass-material-backdrop-filter: var(--x-blur-filter);
+  // --x-blur-filter: blur(16px);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --search-bar-border-color: rgba(0, 0, 0, 5%);
+    --search-outline: 3px solid rgba(0, 122, 255, 0.6);
+    --label-divider: rgba(0, 0, 0, 0.10);
+    --keyline-border-style: .8px solid var(--label-divider);
+    // 毛玻璃
+    --glass-material-background: rgba(245, 245, 247, 0.549);
+    // --glass-material-background: var(--x-blur-color);
+    // --x-blur-color: rgba(255, 255, 255, 0.85);
+    // --x-border-color: rgba(239, 243, 244);
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    // body background-color
+    --page-bg: rgb(31, 31, 31);
+    // 半透明 background-color 用于毛玻璃
+    --glass-material-background: rgba(38, 38, 40, 0.60);
+    --material-border-color: rgba(255, 255, 255, 0.10);
+    --glass-material-border: 1px solid rgba(255, 255, 255, 0.10);
+    // --x-blur-color: rgba(0, 0, 0, 0.65);
+    // --x-border-color: rgba(47, 51, 54);
+    // 导航栏选中状态
+    --nav-sidebar-selected-state: rgba(255, 255, 255, 0.05);
+    // 字色
+    // 主字色
+    --system-primary: rgba(255, 255, 255, 0.92);
+    // placeholder 字色
+    --system-primary-vibrant: #f5f5f7;
+    // 盒子背景色
+    --system-quinary: rgba(255, 255, 255, 0.05);
+    // 次字色
+    --system-secondary: rgba(255, 255, 255, 0.64);
+    // 底部背景
+    --footer-bg: rgba(50, 50, 50);
+    // 分隔线
+    --label-divider: rgba(255, 255, 255, 0.10);
+    // 选中底色
+    --nav-sidebar-selected-state: rgba(255, 255, 255, 0.05);
+    // 分隔线样式
+    --keyline-border-style: .8px solid var(--label-divider);
+    --search-bar-border-color: rgba(255, 255, 255, 0.15);
+    --search-outline: 3px solid rgba(253, 254, 255, 0.6);
+  }
+
+  :root {
+    --adm-color-background: var(--page-bg);
+  }
+}
+
+/* 2. 用户手动选中亮色，覆盖系统暗色 */
+html[data-theme="light"] {}
+
+/* 3. 用户手动选中暗色，覆盖系统亮色 */
+html[data-theme="dark"] {}

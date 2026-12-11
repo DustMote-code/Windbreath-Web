@@ -1,6 +1,6 @@
 export type ChannelSimple = {
   id: number;
-  channelname: string;
+  channelName: string;
   imageUrl?: string | null;
 
 };

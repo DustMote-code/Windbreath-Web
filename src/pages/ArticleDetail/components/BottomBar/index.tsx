@@ -7,6 +7,7 @@ import clsx from 'clsx';
 import { CommentReplyVO, CommentVO } from '@/types';
 import { useSelector } from 'react-redux';
 import store from '@/store';
+import { autoResizeTextarea } from '@/utils';
 
 interface Props {
   articleId?: number;
@@ -31,6 +32,8 @@ const BottomBar: React.FC<Props> = ({
 }) => {
   const [value, setValue] = useState('');
   const [loading, setLoading] = useState(false);
+  // 关闭过渡态：overlay 视觉消失但仍拦截事件 350ms，等 click 事件过完再彻底隐藏
+  const [closing, setClosing] = useState(false);
 
   // 从Redux获取用户信息
   const userInfo = useSelector((state: ReturnType<typeof store.getState>) => state.user.userInfo);
@@ -51,9 +54,9 @@ const BottomBar: React.FC<Props> = ({
     setLoading(true);
     // 回复一级评论
     try {
-      let commentId = 0; // 声明变量以便在作用域外使用
+      // let commentId = 0; // 声明变量以便在作用域外使用
       if (CommentTarget) {
-        commentId = await postReply({
+        const { data: commentId } = await postReply({
           articleId,
           parentId: CommentTarget.id,
           content: content,
@@ -61,31 +64,35 @@ const BottomBar: React.FC<Props> = ({
         });
         Toast.show('回复发送成功');
         // 如果发送成功，乐观更新UI
-        onReplySendSuccess?.({
-          id: commentId,
-          user: userInfo,
-          replyToUser: replyTarget?.user,
-          content,
-          createTime: new Date().toISOString(),
-          likeCount: 0,
-          isLiked: false,
-        });
+        if (commentId) {
+          onReplySendSuccess?.({
+            id: commentId,
+            user: userInfo,
+            replyToUser: replyTarget?.user,
+            content,
+            createTime: new Date().toISOString(),
+            likeCount: 0,
+            isLiked: false,
+          });
+        }
       }
 
       // 发布一级评论
       if (!CommentTarget) {
-        commentId = await postComment({ articleId, content });
+        const { data: commentId } = await postComment({ articleId, content });
         Toast.show('评论发送成功');
         Toast.show(`异步代码成功，获取到的commentId为：${commentId}`);
-        onSendSuccess?.({
-          id: commentId,
-          user: userInfo,
-          content,
-          createTime: new Date().toISOString(),
-          likeCount: 0,
-          isLiked: false,
-          replyCount: 0,
-        });
+        if (commentId) {
+          onSendSuccess?.({
+            id: commentId,
+            user: userInfo,
+            content,
+            createTime: new Date().toISOString(),
+            likeCount: 0,
+            isLiked: false,
+            replyCount: 0,
+          });
+        }
       }
       setValue('');
 
@@ -98,13 +105,11 @@ const BottomBar: React.FC<Props> = ({
   };
 
   const overlayRef = useRef<HTMLDivElement>(null);
-  // 阻止默认行为
+  // 阻止蒙层 touchmove 的默认滚动行为
   useEffect(() => {
-    // 如果输入模式激活，阻止蒙层的默认行为
     if (isInputActive && overlayRef.current) {
       const handleTouchMove = (e: TouchEvent) => {
         e.preventDefault();
-        e.stopPropagation();
       };
       overlayRef.current.addEventListener('touchmove', handleTouchMove, { passive: false });
       const currentOverlay = overlayRef.current;
@@ -137,7 +142,7 @@ const BottomBar: React.FC<Props> = ({
   return (
     <>
       {/* 占位 */}
-      <div className={styles.placeholder}></div>
+      {/* <div className={styles.placeholder}></div> */}
       {/* 移除条件渲染，转为控制显隐 */}
       {/* 问题的核心：事件的“时间差”
           遇到的问题，无论你把它称作“点击穿透”还是“触摸穿透”，其根源都是一个时间差：
@@ -150,16 +155,23 @@ const BottomBar: React.FC<Props> = ({
       {/* 独立的遮罩层，点击它本身即可关闭 */}
       {/* 阻止冒泡，防止点击输入框时事件冒泡到此并关闭 */}
       <div
-        className={clsx(styles.overlay, { [styles.active]: isInputActive })}
+        className={clsx(styles.overlay, {
+          [styles.active]: isInputActive && !closing,
+          [styles.closing]: closing,
+        })}
         ref={overlayRef}
-        onTouchEnd={() => {
-          // e.stopPropagation() //React的事件机制对touch stopPropagation无效
-          // setValue('');
+        // 移动端：touchend 触发后立即关闭 bottomBar 输入模式，
+        // 但 overlay 进入 closing 态（透明 + 仍拦截事件 350ms），防止 click 穿透
+        onTouchEnd={(e) => {
+          e.stopPropagation();
           onClose?.();
+          setClosing(true);
+          setTimeout(() => setClosing(false), 350);
         }}
-        onMouseUp={() => {
-          // e.stopPropagation() //React的事件机制对touch stopPropagation无效
-          // setValue('');
+        // PC 端鼠标点击：直接关闭（没有 touch 事件序列，click 就是最终事件）
+        // 兜底移动端 300ms 后到达的 click：此时 closing 态仍拦截着，onClick 再次触发也无害
+        onClick={(e) => {
+          e.stopPropagation();
           onClose?.();
         }}
       ></div>
@@ -168,28 +180,31 @@ const BottomBar: React.FC<Props> = ({
         ref={bottomBarRef}
         data-drag-exclude="true"
       >
+        {/* 回复对象 */}
+        {(replyTarget || CommentTarget) && isInputActive && (
+          <div className={styles.replyPreview}>
+            <span className={styles.replyPreviewText}>
+              {`回复 ${(replyTarget || CommentTarget)?.user?.nickname}: ${(replyTarget || CommentTarget)?.content}`}
+            </span>
+          </div>
+        )}
         {!isInputActive ? (
           <div className={styles.inputPlaceholder} onClick={() => { onInputActiveChange(true); }}>
-            <span className={styles.placeholderText}>发一条友善的评论</span>
+            <span className={styles.placeholderText}>发布你的回复</span>
           </div>
         ) : (
           <div className={styles.activeInputContainer}>
-            {/* 回复对象 */}
-            {(replyTarget || CommentTarget) && isInputActive && (
-              <div className={styles.replyPreview}>
-                <span className={styles.replyPreviewText}>
-                  {`回复 ${(replyTarget || CommentTarget)?.user?.nickname}: ${(replyTarget || CommentTarget)?.content}`}
-                </span>
-              </div>
-            )}
+
             <textarea
               ref={textareaRef}
               className={styles.textarea}
-              placeholder="发一条友善的评论"
+              placeholder="发布你的回复"
               value={value}
-              onChange={(e) => setValue(e.target.value)}
+              onChange={(e) => {
+                autoResizeTextarea(e.target, 1, 250);
+                setValue(e.target.value)
+              }}
               disabled={loading}
-              rows={2}
             />
             <button className={styles.sendBtn} onClick={handleSend} disabled={loading}>
               {loading ? '发送中...' : '发送'}

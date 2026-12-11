@@ -1,55 +1,92 @@
-import TabBar from '../Home/components/TabBar';
-import { Outlet, useLocation, useNavigate } from 'react-router';
-import { useEffect, useState } from 'react';
-
+// import { useState } from 'react';
+import TabBar from './components/TabBar';
+import { NavLink, Outlet } from 'react-router';
+import SubgridContainer from "../SubgridContainer";
+import GridContainer from "../GridContainer";
+import LeftSidebarContainer from "../LeftSidebarContainer";
+import Header from "../Header";
+import styles from './index.module.scss';
+import MyMdRipple from './components/MyMDWRipple';
 const TabBarLayout = () => {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<'home' | 'channels' | 'publish' | 'messages' | 'profile'>('home');
-
-  // 根据当前路由确定激活的标签
-  useEffect(() => {
-    const pathMap: Record<string, typeof activeTab> = {
-      '/': 'home',
-      '/channels': 'channels',
-      '/publish': 'publish',
-      '/messages': 'messages',
-      '/profile': 'profile',
-    };
-
-    setActiveTab(pathMap[location.pathname] || 'home');
-  }, [location.pathname]);
-
-  const handleTabChange = (tab: 'home' | 'channels' | 'publish' | 'messages' | 'profile') => {
-    setActiveTab(tab);
-
-    switch (tab) {
-      case 'home':
-        navigate('/');
-        break;
-      case 'channels':
-        navigate('/channels');
-        break;
-      case 'publish':
-        navigate('/publish');
-        break;
-      case 'messages':
-        navigate('/messages');
-        break;
-      case 'profile':
-        navigate('/profile');
-        break;
-      default:
-        navigate('/');
-    }
-  };
+  // 搜索关键词：Header 设置，Outlet 子路由消费
+  // const [searchKeyword, setSearchKeyword] = useState('');
 
   return (
     <>
-      <Outlet />
-      <TabBar activeTab={activeTab} onTabChange={handleTabChange} />
+      <Header />
+      <GridContainer>
+        <LeftSidebarContainer>
+          <>
+            <div className={styles.scop}>
+              <NavLink className={({ isActive, isPending, isTransitioning }) =>
+                [
+                  isPending ? "pending" : "",
+                  isActive ? `${styles.active}` : "",
+                  isTransitioning ? "transitioning" : "",
+                ].join(" ")
+              } to="/" end>
+                <div className={styles.scopItem}>
+                  <span className={`${styles.materialSymbolsRoundedVariableHome} ${styles.icon}`} translate='no'>home</span>
+                  <MyMdRipple />
+                  {/* <HomeIcon /> */}
+                  <span className={styles.text}>主页 </span>
+                </div>
+              </NavLink>
+              <NavLink className={({ isActive, isPending, isTransitioning }) =>
+                [
+                  isPending ? "pending" : "",
+                  isActive ? `${styles.active}` : "",
+                  isTransitioning ? "transitioning" : "",
+                ].join(" ")
+              } to="/profile" end>
+                <div className={styles.scopItem}>
+                  <span className={`${styles.materialSymbolsRoundedVariableMine} ${styles.icon}`} translate='no'>Mine</span>
+                  <MyMdRipple />
+                  {/* <MineIcon /> */}
+                  <span className={styles.text}>我的 </span>
+                </div>
+              </NavLink>
+              <NavLink className={({ isActive, isPending, isTransitioning }) =>
+                [
+                  isPending ? "pending" : "",
+                  isActive ? `${styles.active}` : "",
+                  isTransitioning ? "transitioning" : "",
+                ].join(" ")
+              } to="/publish" end>
+                <div className={styles.scopItem}>
+                  <span className={`${styles.materialSymbolsRoundedVariablePublish} ${styles.icon}`} translate='no'>Publish</span>
+                  <MyMdRipple />
+                  {/* <MineIcon /> */}
+                  <span className={styles.text}> 发布 </span>
+                </div>
+              </NavLink>
+              <NavLink className={({ isActive, isPending, isTransitioning }) =>
+                [
+                  isPending ? "pending" : "",
+                  isActive ? `${styles.active}` : "",
+                  isTransitioning ? "transitioning" : "",
+                ].join(" ")
+              } to="/search" end>
+                <div className={styles.scopItem}>
+                  <span className={`${styles.materialSymbolsRoundedVariableSearch} ${styles.icon}`} translate='no'>Search</span>
+                  <MyMdRipple />
+                  {/* <MineIcon /> */}
+                  <span className={styles.text}> 搜索 </span>
+                </div>
+              </NavLink>
+            </div>
+          </>
+        </LeftSidebarContainer>
+        <SubgridContainer>
+          <Outlet
+          // context={{ searchKeyword }}
+          />
+          {/* <ScrollRestoration getKey={(location) => location.pathname} /> */}
+        </SubgridContainer >
+      </GridContainer >
+
+      <TabBar />
     </>
   );
 };
-
 export default TabBarLayout;

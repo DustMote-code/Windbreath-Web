@@ -7,10 +7,11 @@ import { getArticlesByChannelId } from "@/apis/articleApi";
 import { ArticleUserCardList } from "@/types";
 
 const DragDownPanel = ({ channelId }: { channelId: number }) => {
-  const tabs = ["精华", "最新"]
+  // const tabs = ["精华", "最新"]
+  const tabs = ["最新"]
   const [activeTab, setActiveTab] = useState(1);
 
-  const btns = ["回复", "发布"]
+  const btns = ["发布"]
   const [activeBtn, setActiveBtn] = useState(0);
 
   const [articleList, setArticleList] = useState<ArticleUserCardList>([]);
@@ -22,12 +23,13 @@ const DragDownPanel = ({ channelId }: { channelId: number }) => {
    * @description 获取文章列表
    */
   const getArticleListFn = async () => {
-    const res = await getArticlesByChannelId({ channelId, pageNumber, sort })
-    if (res.length > 0) {
-      setArticleList([...articleList, ...res]);
+    const { data } = await getArticlesByChannelId({ channelId, pageNumber, sort })
+    const list = data ?? []
+    if (list.length > 0) {
+      setArticleList([...articleList, ...list]);
       setPageNumber(pageNumber + 1);
-      console.log(res.map(item => item.createTime))
-      console.log(res.map(item => item.lastReplyTime))
+      console.log(list.map(item => item.createTime))
+      console.log(list.map(item => item.lastReplyTime))
     } else {
       setHasMore(false);
     }
@@ -35,10 +37,6 @@ const DragDownPanel = ({ channelId }: { channelId: number }) => {
 
   return (
     <div className={styles.dragDownPanel}>
-      {/* 拖拽手柄 */}
-      <div className={styles.header}>
-        <div className={styles.bar}></div>
-      </div>
       {/* 标签栏 */}
       <div className={styles.tabs}>
         {tabs.map((tab, index) => (
@@ -82,7 +80,7 @@ const DragDownPanel = ({ channelId }: { channelId: number }) => {
         {/* 动态渲染文章卡片 */}
         {articleList.length > 0 && (
           articleList.map((article, index) => (
-            <ArticleCard key={article.id || index} article={article} isChannelCard={true} />
+            <ArticleCard key={article.id || index} article={article} cardType="channel" />
           ))
         )}
         <InfiniteScroll loadMore={getArticleListFn} hasMore={hasMore} />

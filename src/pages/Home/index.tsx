@@ -1,14 +1,17 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import styles from "./index.module.scss";
 import { getArticleList } from "@/apis/articleApi";
-import type { ArticleCardList } from "@/types";
+import type { ArticleHomeCardList } from "@/types";
 import ArticleCard from "@/components/ArticleCard";
-import TabBar from '@/pages/Home/components/TabBar';
 import { InfiniteScroll, PullToRefresh } from "antd-mobile";
 import { rfs } from '@/utils/rfs';
+import './index.css';
+import MainContainer from "../MainContainer";
+import RightSidebarContainer from "../RightSidebarContainer";
+import SearchInput from "@/components/SearchInput";
 
 const Home = () => {
-  const [articleList, setArticleList] = useState<ArticleCardList>([]);
+  const [articleList, setArticleList] = useState<ArticleHomeCardList>([]);
   const [pageNumber, setPageNumber] = useState(1);
   const [hasMore, setHasMore] = useState(true);
 
@@ -23,9 +26,10 @@ const Home = () => {
    * @description 获取文章列表
    */
   const getArticleListFn = async (pageNumber: number) => {
-    const res = await getArticleList(pageNumber)
-    if (res.length > 0) {
-      setArticleList([...articleList, ...res]);
+    const { data } = await getArticleList(pageNumber)
+    const list = data ?? []
+    if (list.length > 0) {
+      setArticleList([...articleList, ...list]);
       setPageNumber(pageNumber + 1);
     } else {
       setHasMore(false);
@@ -49,21 +53,34 @@ const Home = () => {
   return (
 
     <div className={styles.home}>
-      <PullToRefresh onRefresh={onRefresh}
-        threshold={rfs(301)}
-      >
-        {/* 动态渲染文章卡片 */}
-        {articleList.length > 0 ? (
-          articleList.map((article, index) => (
-            <ArticleCard key={article.id || index} article={article} />
-          ))
-        ) : (
-          <div></div>
-        )}
-      </PullToRefresh>
-      <InfiniteScroll loadMore={loadMore} hasMore={hasMore} />
-      <TabBar />
-    </div>
+
+      <>
+        <MainContainer
+          content={
+            <Fragment>
+              <PullToRefresh onRefresh={onRefresh}
+                threshold={rfs(301)}
+              >
+                {/* 动态渲染文章卡片 */}
+                {articleList.length > 0 ? (
+                  articleList.map((article, index) => (
+                    <Fragment key={article.id || index}>
+                      <ArticleCard article={article} cardType="home" />
+                      <hr className={styles.borderBNeutralBorderWeak} />
+                    </Fragment>
+                  ))
+                ) : (
+                  <div></div>
+                )}
+              </PullToRefresh>
+              <InfiniteScroll loadMore={loadMore} hasMore={hasMore} />
+            </Fragment>
+          }
+          sidebar={<RightSidebarContainer><div className={styles.searchInputContainer} style={{ padding: '12px 0 0 0' }}><SearchInput /></div></RightSidebarContainer>}
+        >
+        </MainContainer>
+      </>
+    </div >
   );
 };
 

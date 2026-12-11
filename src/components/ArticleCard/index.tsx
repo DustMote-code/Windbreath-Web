@@ -1,28 +1,27 @@
 import React, { useRef, useEffect, useState } from "react";
-import type { ArticleCard, ArticleUserCard } from "@/types";
+import type { ArticleDocumentCard, ArticleHomoCard, ArticleUserCard } from "@/types";
 import { getLineCount } from "@/utils/lineCount";
 import { useClickAnimation } from "@/hooks/useClickAnimation";
 import styles from './index.module.scss';
-import defaultChannelAvatar from '@/assets/默认频道图片.jpg';
-import defaultUserAvatar from '@/assets/默认用户头像.jpg';
-import { ImageViewer, Toast } from "antd-mobile";
+// import defaultChannelAvatar from '@/assets/默认频道图片.jpg';
+import defaultChannelAvatar from '@/assets/saturn (2).svg';
+// import defaultUserAvatar from '@/assets/默认用户头像.jpg';
+import defaultUserAvatar from '@/assets/blank-pfp-400x400 (3).svg';
+
+import { Ellipsis, ImageViewer, Toast } from "antd-mobile";
 import clsx from "clsx";
-import { useNavigate } from "react-router";
-import { toggleLike } from "@/apis/articleApi"; // 只保留 toggleLike，不再需要 isArticleLikedByUser
+import { Link, useNavigate } from "react-router";
+import { likeArticle, unlikeArticle } from "@/apis/articleApi"; //  isArticleLikedByUser
 import { formatRelativeTime } from "@/utils";
+import { throttleClick } from "@/utils/throttleClick";
 
 
-interface CardProps {
-  article: ArticleCard | ArticleUserCard;
-  isChannelCard?: boolean;
-}
+type CardProps =
+  | { article: ArticleHomoCard; cardType: "home" }
+  | { article: ArticleUserCard; cardType: "channel" | "user" }
+  | { article: ArticleDocumentCard; cardType: "search" | "channelSearch" };
 
-const ArticleCard: React.FC<CardProps> = ({ article, isChannelCard = false }) => {
-
-  // 类型守卫函数
-  const isArticleUserCard = (article: ArticleCard | ArticleUserCard): article is ArticleUserCard => {
-    return (article as ArticleUserCard).channel !== undefined;
-  };
+const ArticleCard: React.FC<CardProps> = ({ article, cardType }) => {
 
   // 根据标题行数动态设置内容行数
   const titleRef = useRef<HTMLDivElement>(null);
@@ -44,7 +43,8 @@ const ArticleCard: React.FC<CardProps> = ({ article, isChannelCard = false }) =>
 
   // 根据图片url动态设置图片预览数量
   useEffect(() => {
-    const previewImagesCount: number = article.mediaUrls.length;
+    const mediaUrls = article.mediaUrls ?? [];
+    const previewImagesCount: number = mediaUrls.length;
     if (previewImagesCount > 3) {
       // 设置图片预览数量
       setPreviewImagesCount(3);
@@ -66,7 +66,7 @@ const ArticleCard: React.FC<CardProps> = ({ article, isChannelCard = false }) =>
 
   // 使用自定义Hook管理分享图标点击动画
   const { getModuleAnimationClassName: getModuleAnimationClassNameShareIcon, triggerAnimation: triggerAnimationShareIcon } = useClickAnimation({
-    duration: 300
+    duration: 400
   });
 
   // 使用自定义Hook管理评论图标点击动画
@@ -83,10 +83,23 @@ const ArticleCard: React.FC<CardProps> = ({ article, isChannelCard = false }) =>
   const { getModuleAnimationClassName: getModuleAnimationClassNameFollow, triggerAnimation: triggerAnimationFollow } = useClickAnimation({
     duration: 300
   });
-  // 处理分享图标点击
-  const handleClickShare = () => {
-    triggerAnimationShareIcon();
-  };
+
+  // 节流
+  const handleClickShareThrottledRef = useRef<ReturnType<typeof throttleClick> | null>(null);
+  if (!handleClickShareThrottledRef.current) {
+    // 处理分享图标点击
+    handleClickShareThrottledRef.current = throttleClick(() => {
+      triggerAnimationShareIcon();
+      // 将分享链接复制到剪贴板
+      navigator.clipboard.writeText(import.meta.env.VITE_BASE_URL + `/article/${article.id}`);
+      Toast.show({
+        content: '分享链接已复制',
+        position: 'bottom',
+      });
+      console.log('分享图标点击事件触发');
+    }, 400);
+  }
+  const handleClickShare = handleClickShareThrottledRef.current;
 
   // 处理评论图标点击
   const handleClickComment = () => {
@@ -94,57 +107,67 @@ const ArticleCard: React.FC<CardProps> = ({ article, isChannelCard = false }) =>
     // 锚点跳转到评论区域
     navigate(`/article/${article.id}#comment-section`);
   };
+
+  useEffect(() => {
+    setIsLiked('isLiked' in article ? article.isLiked : false);
+    setDisplayLikeCount(article.likeCount);
+  }, [article]);
   // 管理点赞状态和数量，直接从 article prop 初始化
-  // 新增状态：当前用户是否点赞
-  const [isLiked, setIsLiked] = useState<boolean>(article.isLiked);
-  // 新增状态：用于显示的点赞数量 (乐观更新)
-  const [displayLikeCount, setDisplayLikeCount] = useState<number>(article.likeCount);
+  // 管理点赞状态和数量（点赞操作乐观更新使用）
+  const [isLiked, setIsLiked] = useState<boolean>(false);
+  const [displayLikeCount, setDisplayLikeCount] = useState<number>(0);
+  // loading 状态
+  const loadingRef = useRef<boolean>(false);
+
+  // 点赞节流锁（锁本身不需要触发渲染，用 ref 存）
+  const likeCoolingRef = useRef<boolean>(false);
+  const likeTimerRef = useRef<number | null>(null);
 
   // 处理点赞图标点击
+  // 节流锁用 ref（不需要触发渲染），业务逻辑直接读 state（每次 render 重建函数 = 闭包永远最新）
   const handleClickLike = async () => {
-    triggerAnimationLikeIcon(); // 触发动画
+    if (likeCoolingRef.current) return;
+    if (loadingRef.current) return;
+    if (!article) return;
 
-    const previousIsLiked = isLiked;
-    const previousDisplayLikeCount = displayLikeCount;
+    // 进入冷却
+    likeCoolingRef.current = true;
+    likeTimerRef.current = window.setTimeout(() => {
+      likeCoolingRef.current = false;
+      likeTimerRef.current = null;
+    }, 400);
 
-    // 乐观更新 UI
-    setIsLiked(!previousIsLiked);
-    setDisplayLikeCount(previousIsLiked ? previousDisplayLikeCount - 1 : previousDisplayLikeCount + 1);
+    triggerAnimationLikeIcon();
+
+    // 乐观更新
+    const isLikedNow = isLiked;
+    const countNow = displayLikeCount;
+    setIsLiked(!isLikedNow);
+    setDisplayLikeCount(isLikedNow ? countNow - 1 : countNow + 1);
+
+    loadingRef.current = true;
+    Toast.show({ icon: 'loading', position: 'bottom' });
 
     try {
-      await toggleLike(article.id);
-      // 如果后端返回了新的计数，可以这里更新 displayLikeCount
-      // 例如：const response = await toggleLike(article.id); setDisplayLikeCount(response.newLikeCount);
-      // 但目前API返回void，所以依赖乐观更新
-    } catch (error) {
-      console.error("点赞/取消点赞失败", error);
+      if (isLikedNow) {
+        await unlikeArticle(article.id);
+        Toast.show({ content: '取消点赞成功', position: 'bottom' });
+      } else {
+        await likeArticle(article.id);
+        Toast.show({ content: '点赞成功', position: 'bottom' });
+      }
+    } catch {
       Toast.show({
-        content: previousIsLiked ? '取消点赞失败' : '点赞失败',
+        icon: 'fail',
+        content: isLikedNow ? '取消点赞失败' : '点赞失败',
         position: 'bottom',
       });
-      // API调用失败，回滚 UI 状态
-      setIsLiked(previousIsLiked);
-      setDisplayLikeCount(previousDisplayLikeCount);
+      setIsLiked(isLikedNow);
+      setDisplayLikeCount(countNow);
+    } finally {
+      loadingRef.current = false;
     }
   };
-  // // 仅在 article.id 或 article.isLiked 或 article.likeCount 变化时同步初始状态
-  // // 初始化点赞状态和数量
-  // useEffect(() => {
-  //   // 每次 article.id 变化时，重新获取点赞状态
-  //   const fetchLikeStatus = async () => {
-  //     try {
-  //       const liked = await isArticleLikedByUser(article.id);
-  //       setIsLiked(liked);
-  //     } catch (error) {
-  //       console.error("获取点赞状态失败", error);
-  //       // 可以在这里显示一个错误提示
-  //     }
-  //   };
-
-  //   fetchLikeStatus();
-  //   // setDisplayLikeCount(article.likeCount); // 确保点赞数与传入的prop同步
-  // }, [article.id, article.isLiked, article.likeCount]); // 依赖 article.id 和 article.likeCount
-
 
   // 处理关注按钮点击
   const handleFollowClick = () => {
@@ -155,50 +178,6 @@ const ArticleCard: React.FC<CardProps> = ({ article, isChannelCard = false }) =>
 
   // 添加active状态控制卡片变色
   const [isActive, setIsActive] = useState<boolean>(false);
-
-  // 修改 handleMouseDown 和 handleTouchStart
-  const handleMouseDown = () => {
-    // 只有在非滚动状态下才设置变色定时器
-    if (!isScrollingRef.current) {
-      // 先清除可能存在的旧定时器
-      if (activeTimeoutRef.current) clearTimeout(activeTimeoutRef.current);
-      // 设置一个延时 50ms 的定时器
-      activeTimeoutRef.current = setTimeout(() => {
-        setIsActive(true);
-      }, 50);
-    }
-  };
-
-  // 修改 handleMouseUp 和 handleTouchEnd
-  const handleMouseUp = () => {
-    // 无论是变色定时器是否执行，都要清除它
-    if (activeTimeoutRef.current) {
-      clearTimeout(activeTimeoutRef.current);
-    }
-    setIsActive(false);
-  };
-
-  const handleTouchStart = () => {
-    // 只有在非滚动状态下才设置变色定时器
-    if (!isScrollingRef.current) {
-      // 先清除可能存在的旧定时器
-      if (activeTimeoutRef.current) clearTimeout(activeTimeoutRef.current);
-      // 设置一个延时 50ms 的定时器
-      activeTimeoutRef.current = setTimeout(() => {
-        setIsActive(true);
-      }, 50);
-    }
-  };
-
-
-
-  const handleTouchEnd = () => {
-    // 无论是变色定时器是否执行，都要清除它
-    if (activeTimeoutRef.current) {
-      clearTimeout(activeTimeoutRef.current);
-    }
-    setIsActive(false);
-  };
 
   const handleCardClick = () => {
     navigate(`/article/${article.id}`);
@@ -233,61 +212,108 @@ const ArticleCard: React.FC<CardProps> = ({ article, isChannelCard = false }) =>
     };
   }, []);
 
-
+  console.log(styles.favoriteIcon)
   // 新增：使用 useRef 来管理延迟变色的定时器
   const activeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-
+  const [favoriteIsHover, setFavoriteIsHover] = useState<boolean>(false);
   return (
     <div className={clsx(styles.cardContainer, {
       [styles.active]: isActive
     })}
       onClick={handleCardClick}
-      onMouseDown={handleMouseDown}
-      onMouseUp={handleMouseUp}
-      onMouseLeave={handleMouseUp}
-      onTouchStart={handleTouchStart}
-      onTouchMove={() => {
+      // 鼠标离开卡片事件
+      onPointerLeave={() => {
+        console.log('鼠标离开卡片');
         // 无论是变色定时器是否执行，都要清除它
         if (activeTimeoutRef.current) {
           clearTimeout(activeTimeoutRef.current);
         }
         setIsActive(false);
       }}
-      onTouchEnd={handleTouchEnd}
+      // 鼠标进入卡片事件
+      onPointerEnter={() => {
+        console.log('鼠标进入卡片');
+        // 只有在非滚动状态下才设置变色定时器
+        if (!isScrollingRef.current) {
+          // 先清除可能存在的旧定时器
+          if (activeTimeoutRef.current) clearTimeout(activeTimeoutRef.current);
+          // 设置一个延时 50ms 的定时器
+          activeTimeoutRef.current = setTimeout(() => {
+            setIsActive(true);
+          }, 50);
+        }
+      }}
+      // 按下事件
+      onPointerDown={() => {
+        console.log('按下卡片');
+        // 只有在非滚动状态下才设置变色定时器
+        if (!isScrollingRef.current) {
+          // 先清除可能存在的旧定时器
+          if (activeTimeoutRef.current) clearTimeout(activeTimeoutRef.current);
+          // 设置一个延时 50ms 的定时器
+          activeTimeoutRef.current = setTimeout(() => {
+            setIsActive(true);
+          }, 50);
+        }
+      }}
+      onPointerCancel={() => {
+        console.log('取消移动卡片');
+        // 无论是变色定时器是否执行，都要清除它
+        if (activeTimeoutRef.current) {
+          clearTimeout(activeTimeoutRef.current);
+        }
+        setIsActive(false);
+      }}
+      // 松开事件
+      onPointerUp={() => {
+        console.log('松开卡片');
+        // 无论是变色定时器是否执行，都要清除它
+        if (activeTimeoutRef.current) {
+          clearTimeout(activeTimeoutRef.current);
+        }
+        setIsActive(false);
+      }}
     >
       {/* 头部 */}
       <div className={styles.cardHeader}>
-        {!isArticleUserCard(article) &&
+        {/* 频道信息 */}
+        {(cardType === "home" || cardType === "search") &&
           <>
-            <div className={styles.cardHeaderChannel} onClick={e => {
-              e.stopPropagation()
-              navigate(`/channel/${article.channelCard.id}`);
-            }}>
-              {/* 频道头像 */}
-              <img className={styles.cardHeaderChannelAvatarImg} src={article.channelCard.image ? (article.channelCard.image) : defaultChannelAvatar} alt="avatar" loading="lazy" />
-              {/* 频道名称和频道描述 */}
-              <div className={styles.cardHeaderChannelText}>
-                {/* 频道名称 */}
-                <div className={styles.cardHeaderChannelTextNameBox}>
-                  <div className={styles.cardHeaderChannelTextName}
-                    ref={channelNameRef}
-                  >
-                    {article.channelCard.channelName}
+            <Link to={`/channel/${article.channelCard?.id ?? ''}`} onClick={e => e.stopPropagation()}>
+              <div className={styles.left}
+                style={{ position: "relative" }}
+              >
+
+                {/* 频道头像 */}
+                <img className={styles.cardHeaderChannelAvatarImg} src={article.channelCard?.imageUrl ? (article.channelCard.imageUrl) : defaultChannelAvatar} alt="avatar" loading="lazy" />
+                {/* 频道名称和频道描述 */}
+                <div className={styles.cardHeaderText}>
+                  {/* 频道名称 */}
+                  <div className={styles.cardHeaderTextNameBox}>
+                    <div className={styles.cardHeaderTextName}
+                      ref={channelNameRef}
+                    >
+                      {article.channelCard?.channelName}
+                    </div>
+                    <span ref={channelNameSuffixRef}>频道</span>
                   </div>
-                  <span ref={channelNameSuffixRef}>频道</span>
+                  <div className={styles.cardHeaderChannelTextDesc}>
+                    {cardType === "home" &&
+                      <>
+                        {/* 关注量 */}
+                        < span className={styles.cardHeaderChannelTextDesc}>
+                          关注 {article.channelCard?.userCount}
+                        </span>
+                        {/* 文章量 */}
+                        <span className={styles.cardHeaderChannelTextDesc}>
+                          文章 {article.channelCard?.articleCount}
+                        </span>
+                      </>}
+                  </div>
                 </div>
-                <div className={styles.cardHeaderChannelTextDesc}>
-                  {/* 关注量 */}
-                  <span className={styles.cardHeaderChannelTextDesc}>
-                    关注 {article.channelCard.userCount}
-                  </span>
-                  {/* 文章量 */}
-                  <span className={styles.cardHeaderChannelTextDesc}>
-                    文章 {article.channelCard.articleCount}
-                  </span>
-                </div>
+                <md-ripple />
               </div>
-            </div>
+            </Link>
             {/* 按钮 */}
             <div className={getModuleAnimationClassNameFollow(styles.cardHeaderButton, styles.iconAnimate)} onClick={(e) => {
               e.stopPropagation();
@@ -305,22 +331,28 @@ const ArticleCard: React.FC<CardProps> = ({ article, isChannelCard = false }) =>
           </>
         }
 
-        {isArticleUserCard(article) &&
+        {/* 用户信息 */}
+        {(cardType === "user" || cardType === "channel" || cardType === "channelSearch") &&
           <>
-            <div className={styles.cardHeaderChannel}>
+            <div className={styles.left}
+              style={{ position: "relative" }} onClick={e => {
+                e.stopPropagation()
+                if (article.userCard?.id) navigate(`/user/${article.userCard.id}`);
+              }}>
               {/* 用户头像 */}
-              <img className={styles.cardHeaderUserAvatarImg} src={article.user.image ? (article.user.image) : defaultUserAvatar} alt="avatar" loading="lazy" />
-              <div className={styles.cardHeaderChannelText}>
+              <img className={styles.cardHeaderUserAvatarImg} src={article.userCard?.imageUrl ? (article.userCard.imageUrl) : defaultUserAvatar} alt="avatar" loading="lazy" />
+              <div className={styles.cardHeaderText}>
                 {/* 用户昵称 */}
-                <div className={styles.cardHeaderChannelTextNameBox}>
-                  <div className={styles.cardHeaderChannelTextName}
+                <div className={styles.cardHeaderTextNameBox}>
+                  <div className={styles.cardHeaderTextName}
                   >
-                    {article.user.nickname}
+                    {article.userCard?.nickname}
                   </div>
                 </div>
                 <div className={styles.cardHeaderUserTextDesc}>
-                  {!isChannelCard ? (<>
-                    <span className={styles.channelName}>{article.channel.channelname}</span>
+                  {/* 用户关注量 */}
+                  {cardType === "user" ? (<>
+                    <span className={styles.channelName}>{article.channelCard?.channelName}</span>
                     {"频道"}
                   </>) : (<>
                     <span>{formatRelativeTime(article.lastReplyTime)}</span>
@@ -329,7 +361,26 @@ const ArticleCard: React.FC<CardProps> = ({ article, isChannelCard = false }) =>
 
                 </div>
               </div>
+              <md-ripple />
             </div>
+            {cardType !== "user" &&
+              <>
+                {/* 按钮 */}
+                <div className={getModuleAnimationClassNameFollow(styles.cardHeaderButton, styles.iconAnimate)} onClick={(e) => {
+                  e.stopPropagation();
+                  handleFollowClick();
+                }}
+                  onMouseDown={(e) => {
+                    e.stopPropagation();
+                  }}
+                  onTouchStart={(e) => {
+                    e.stopPropagation();
+                  }}
+                >
+                  关注
+                </div>
+              </>
+            }
           </>
         }
       </div>
@@ -337,15 +388,24 @@ const ArticleCard: React.FC<CardProps> = ({ article, isChannelCard = false }) =>
       <div className={styles.cardBody}>
         {/* 限制标题为最大两行，超出显示省略号 */}
         <div className={styles.cardBodyTitle} ref={titleRef}>{article.title}</div>
-        <div className={styles.cardBodyContent}
+        <Ellipsis
+          className={styles.cardBodyContent}
+          direction='end'
+          content={article?.content ?? ''}
+          expandText='展开'
+          // collapseText='收起'
+          stopPropagationForActionButtons={['click', 'touchstart']}
+          rows={contentLineCount}
+        />
+        {/* <div className={styles.cardBodyContent}
           style={{
             WebkitLineClamp: contentLineCount,
             lineClamp: contentLineCount,
           }}
         >
-          {article.contentPreview}
-        </div>
-        <div className={clsx(
+          {article.content}
+        </div> */}
+        {article.mediaUrls && <div className={clsx(
           styles.cardBodyImg,
           {
             [styles.cardBodyImgTwoOrThree]: previewImagesCount >= 2,
@@ -358,15 +418,16 @@ const ArticleCard: React.FC<CardProps> = ({ article, isChannelCard = false }) =>
           * 这样代码更安全、可维护，尤其是在组件复用、状态管理等场景下。
           */}
           {article.mediaUrls.slice(0, previewImagesCount).map(imgUrl => (
-            <div className={styles.imageBox}>
+            <div className={styles.imageBox} key={imgUrl}>
               <img key={imgUrl}
                 src={imgUrl}
                 // 点击图片预览大图，使用 ImageViewer.Multi.show() 指令式
                 onClick={(e) => {
                   e.stopPropagation();
+                  const mediaUrls = article.mediaUrls ?? [];
                   ImageViewer.Multi.show({
-                    images: article.mediaUrls,
-                    defaultIndex: article.mediaUrls.findIndex(image => image === imgUrl),
+                    images: mediaUrls,
+                    defaultIndex: mediaUrls.findIndex(image => image === imgUrl),
                   })
                 }}
                 onMouseDown={(e) => {
@@ -379,80 +440,87 @@ const ArticleCard: React.FC<CardProps> = ({ article, isChannelCard = false }) =>
               <div className={styles.imageMask}></div>
             </div>
           ))}
-        </div>
+        </div>}
       </div>
       {/* 底部 */}
       <div className={styles.cardFooter}>
-        {/* 转发 */}
-        <div className={styles.cardFooterItem} onClick={(e) => {
-          e.stopPropagation();
-          handleClickShare();
-        }}>
-          {/* 填充型SVG - 带点击动画 */}
-          <svg
-            className={getModuleAnimationClassNameShareIcon(styles.icon, styles.iconAnimate)}
-            viewBox="0 0 1024 1024"
-            version="1.1"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            <path d="M864 64H682.283c-20.924 0-39.99 15.054-42.075 35.873C637.81 123.816 656.547 144 680 144h151.431L556 419.432c-15.621 15.62-15.621 40.947 0 56.568s40.947 15.621 56.568 0L880 208.568v133.149c0 20.924 15.056 39.991 35.876 42.074C939.819 386.189 960 367.45 960 344V160c0-53.02-42.98-96-96-96z" />
-            <path d="M920 608c-22.092 0-40 17.908-40 40v120c0 61.855-50.145 112-112 112H256c-61.855 0-112-50.145-112-112V256c0-61.856 50.145-112 112-112h120c22.092 0 40-17.909 40-40 0-22.092-17.908-40-40-40H256C149.961 64 64 149.961 64 256v512c0 106.038 85.961 192 192 192h512c106.039 0 192-85.962 192-192V648c0-22.092-17.908-40-40-40z" />
-          </svg>
-          <span className={styles.cardFooterItemText}>
-            分享
-          </span>
+        <div className={styles.cardFooterItemWrapper}
+        >
+          {/* 转发 */}
+          <div className={styles.cardFooterItem} onClick={(e) => {
+            e.stopPropagation();
+            handleClickShare();
+          }}>
+            <md-ripple />
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+              className={getModuleAnimationClassNameShareIcon(styles.icon, styles.iconAnimate)}
+            >
+              <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+              <path d="M13 4v4c-6.575 1.028 -9.02 6.788 -10 12c-.037 .206 5.384 -5.962 10 -6v4l8 -7l-8 -7" />
+            </svg>
+            <span className={styles.cardFooterItemText}>
+
+            </span>
+          </div>
         </div>
         {/* 评论 */}
-        <div className={styles.cardFooterItem}
-          onClick={(e) => {
-            e.stopPropagation();
-            handleClickComment();
-          }}
+        <div className={styles.cardFooterItemWrapper}
         >
-          <svg
-            className={getModuleAnimationClassNameCommentIcon(styles.icon, styles.iconAnimate)}
-            viewBox="0 0 1024 1024"
-            version="1.1"
-            xmlns="http://www.w3.org/2000/svg"
-
+          <div className={styles.cardFooterItem}
+            onClick={(e) => {
+              e.stopPropagation();
+              handleClickComment();
+            }}
           >
-            <path d="M653.865 377.607H370.129c-20.619 0-37.334 16.714-37.334 37.334 0 20.618 16.714 37.334 37.334 37.334h283.736c20.619 0 37.334-16.715 37.334-37.334 0-20.619-16.715-37.334-37.334-37.334zM534.397 571.742H370.129c-20.619 0-37.334 16.714-37.334 37.334 0 20.619 16.714 37.334 37.334 37.334h164.268c20.619 0 37.334-16.714 37.334-37.334 0-20.619-16.714-37.334-37.334-37.334z" ></path>
-            <path d="M511.997 64.005c-18.749 0-37.749 1.15-56.969 3.519C253.888 92.322 92.617 253.792 67.554 454.9c-7.776 62.395-2.538 122.539 13.228 178.282 22.345 79.003 26.19 162.08 5.466 241.524l-4.02 15.406c-7.576 29.042 14.785 56.14 43.152 56.14a45.71 45.71 0 0 0 9.335-0.973c44.469-9.264 89.793-14.27 135.021-14.27 45.672 0 91.246 5.101 135.784 16.074C439.72 955.507 475.465 960 512.272 960c15.319 0 30.818-0.777 46.472-2.374C771.982 935.88 942.017 761.501 958.608 547.8 979.071 284.225 771.244 64.005 511.997 64.005z m372.168 478.016c-13.712 176.625-156.87 323.362-332.997 341.323a384.896 384.896 0 0 1-38.897 1.989c-30.027 0-59.934-3.617-88.891-10.751-49.133-12.104-100.826-18.241-153.645-18.241-34.369 0-69.375 2.596-104.537 7.737 15.63-80.31 11.389-166.513-12.568-251.218-13.596-48.067-17.291-98.106-10.983-148.726 20.736-166.388 156.374-302.02 322.517-322.503 15.924-1.963 32.017-2.959 47.833-2.959 103.704 0 203.605 43.684 274.088 119.85 71.447 77.21 106.279 177.891 98.08 283.499z" ></path>
-          </svg>
-          <span className={styles.cardFooterItemText}>
-            {article.commentCount > 0 ? article.commentCount : '评论'}
-          </span>
+            <md-ripple />
+            <svg xmlns="http://www.w3.org/2000/svg" width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"
+              className={getModuleAnimationClassNameCommentIcon(styles.icon, styles.iconAnimate)}
+            >
+              <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+              <path d="M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1" />
+            </svg>
+            <span className={styles.cardFooterItemText}>
+              {article.commentCount > 0 ? article.commentCount : ''}
+            </span>
+          </div>
         </div>
-        {/* 点赞 */}
-        <div className={clsx(styles.cardFooterItem, {
-          [styles.cardFooterItemLiked]: isLiked
-        })} onClick={(e) => {
-          e.stopPropagation();
-          handleClickLike();
-        }}
-          onMouseDown={(e) => {
-            e.stopPropagation();
-          }}
-          onTouchStart={(e) => {
-            e.stopPropagation();
-          }}
+        {/* 点赞 card */}
+        <div className={styles.cardFooterItemWrapper}
         >
-          {/* 填充型SVG - 带点击动画 */}
-          <svg
-            className={getModuleAnimationClassNameLikeIcon(styles.icon, styles.iconAnimate)}
-            viewBox="0 0 1024 1024"
-            version="1.1"
-            xmlns="http://www.w3.org/2000/svg"
+          <div className={clsx(styles.cardFooterItem,
+            styles.favorite,
+            {
+              [styles['is-active']]: isLiked,
+              [styles['is-hover']]: favoriteIsHover,
+            })}
+            onClick={(e) => {
+              e.stopPropagation();
+              handleClickLike();
+            }}
+            // 鼠标悬停时添加hover类名
+            onPointerEnter={(e) => {
+              console.log('onPointerEnter ', e.pointerType);
+              if (e.pointerType !== "mouse") return;
+              setFavoriteIsHover(true);
+            }}
+            onPointerLeave={(e) => {
+              console.log('onPointerLeave ', e.pointerType);
+              if (e.pointerType !== "mouse") return;
+              setFavoriteIsHover(false);
+            }}
           >
-            <path d="M795.769 342.896c-0.007 0 0.005 0 0 0H685.4c-0.849 0-1.489-0.69-1.262-1.508 4.144-14.865 21.546-84.656 4.471-153.887C668.02 104.026 601.913 64.003 542.469 64c-32.186-0.002-62.412 11.729-82.415 34.647-56.944 65.247-19.396 88.469-52.796 175.756-28.589 74.718-96.736 94.832-115.814 99.091l-5.188 1.037h-93.46c-70.692 0-128 57.308-128 128V816c0 70.692 57.308 128 128 128h511.09c88.992 0 166.321-61.153 186.831-147.751l60.745-256.479c23.799-100.487-52.431-196.874-155.693-196.874zM144.795 816V502.531c0-26.467 21.532-48 48-48h48V864h-48c-26.468 0-48-21.533-48-48z m728.82-294.667l-60.746 256.479C800.851 828.559 756.034 864 703.885 864h-383.09V448.497c38.811-11.046 123.048-45.847 161.181-145.505 18.542-48.459 20.521-83.044 21.966-108.297 1.396-24.407 1.511-26.401 16.385-43.444 3.904-4.473 12.387-7.252 22.139-7.251 24.457 0.001 57.065 16.412 68.472 62.659 9.14 37.052 3.955 76.38-0.277 97.734-5.33 22.173-17.249 50.663-28.257 74.365-9.891 21.296 5.923 45.558 29.402 45.32l116.708-1.184h67.256c24.607 0 47.478 11.072 62.745 30.379 15.267 19.308 20.771 44.115 15.1 68.06z" ></path>
-          </svg>
-          <span className={styles.cardFooterItemText}>
-            {displayLikeCount > 0 ? displayLikeCount : '赞'}
-          </span>
+            <md-ripple />
+            <span
+              className={getModuleAnimationClassNameLikeIcon(styles.icon, styles.iconAnimate)}
+            >favorite</span>
+            <span className={styles.cardFooterItemText}>
+              {displayLikeCount > 0 ? displayLikeCount : ''}
+            </span>
+          </div>
         </div>
       </div>
     </div >
   );
 };
 
-export default ArticleCard; 
+export default ArticleCard;

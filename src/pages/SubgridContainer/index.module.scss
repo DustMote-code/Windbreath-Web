@@ -1,0 +1,15 @@
+.SubgridContainer {
+  // 尺寸变化添加动画
+  transition: all .3s ease-in-out;
+
+  @media (min-width: 768px) {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  @media (min-width: 1200px) {
+    padding: 0 1.5rem;
+  }
+
+  // margin: 0 auto;
+}

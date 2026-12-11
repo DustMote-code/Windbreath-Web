@@ -1,12 +1,12 @@
 import styles from "./index.module.scss";
 import defaultAvatar from "@/assets/默认用户头像.jpg";
-import { useNavigate } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import clsx from "clsx";
 import { useEffect, useState } from "react";
-import { useParams } from "react-router";
 import { useSelector } from "react-redux";
 import { RootState } from "@/store";
 import { getUserArticles, getUserHome } from "@/apis/userApi";
+import { getLikedArticles } from "@/apis/articleApi";
 import { UserHome } from "@/types/User";
 import { ArticleUserCardList } from "@/types";
 import ArticleCard from "@/components/ArticleCard";
@@ -15,7 +15,26 @@ import { rfs } from '@/utils/rfs';
 
 const User = () => {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<'articles' | 'channels'>('articles');
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  type TabType = 'articles' | 'channels' | 'liked';
+
+  // 从 URL query 参数中读取 tab，默认为 'articles'
+  const getTabFromUrl = (): TabType => {
+    const tab = searchParams.get('tab');
+    if (tab === 'articles' || tab === 'channels' || tab === 'liked') {
+      return tab;
+    }
+    return 'articles';
+  };
+
+  const [activeTab, setActiveTab] = useState<TabType>(getTabFromUrl);
+
+  // 切换 tab 时同步更新 URL query 参数
+  const handleTabChange = (tab: TabType) => {
+    setActiveTab(tab);
+    setSearchParams({ tab }, { replace: true });
+  };
   const [isScrolled, setIsScrolled] = useState(false); // 添加滚动状态
   const { id } = useParams<{ id: string }>();
   const user = useSelector((state: RootState) => state.user)
@@ -62,18 +81,25 @@ const User = () => {
   }, []);
 
   useEffect(() => {
-    getUserHome(Number(id)).then(setUserHome)
+    getUserHome(Number(id)).then((res) => setUserHome(res.data ?? null))
   }, [id]);
 
+  // 文章列表相关 state
   const [articleList, setArticleList] = useState<ArticleUserCardList>([]);
   const [pageNumber, setPageNumber] = useState(1);
   const [hasMore, setHasMore] = useState(true);
+
+  // 点赞文章列表相关 state
+  const [likedArticleList, setLikedArticleList] = useState<ArticleUserCardList>([]);
+  const [likedPageNumber, setLikedPageNumber] = useState(1);
+  const [likedHasMore, setLikedHasMore] = useState(true);
 
   /**
    * @description 获取文章列表
    */
   const getArticleUserListFn = async () => {
-    const res = await getUserArticles(Number(id), pageNumber)
+    const { data } = await getUserArticles(Number(id), pageNumber)
+    const res = data ?? []
     if (res.length > 0) {
       setArticleList([...articleList, ...res]);
       setPageNumber(pageNumber + 1);
@@ -83,17 +109,43 @@ const User = () => {
   };
 
   /**
- * @description 上拉加载
- */
+   * @description 获取当前用户点赞的文章列表
+   */
+  const getLikedArticleListFn = async () => {
+    const { data } = await getLikedArticles(likedPageNumber);
+    const res = data ?? [];
+    if (res.length > 0) {
+      setLikedArticleList([...likedArticleList, ...res]);
+      setLikedPageNumber(likedPageNumber + 1);
+    } else {
+      setLikedHasMore(false);
+    }
+  };
+
+  /**
+   * @description 上拉加载（文章）
+   */
   const loadMore = async () => {
     await getArticleUserListFn();
+  };
+
+  /**
+   * @description 上拉加载（点赞文章）
+   */
+  const loadMoreLiked = async () => {
+    await getLikedArticleListFn();
   };
 
   return (
     <div className={styles.profile}>
       {/* 上固定栏 */}
       <div className={clsx(styles.topBar, { [styles.scrolled]: isScrolled })}>
-        <svg className={styles.back} onClick={() => navigate(-1)} viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="4447"><path d="M376.235 512l356.382-356.382c15.621-15.621 15.621-40.948 0-56.568-15.621-15.621-40.947-15.621-56.568 0L291.383 483.716c-15.621 15.621-15.621 40.947 0 56.568L676.049 924.95c15.621 15.621 40.947 15.621 56.568 0s15.621-40.947 0-56.568L376.235 512z" p-id="4448"></path></svg>
+        <div
+          style={{ cursor: 'pointer', padding: '7px', position: 'relative', borderRadius: '50%' }}
+          onClick={() => navigate(-1)}>
+          <md-ripple />
+          <svg className={styles.back} viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="4447"><path d="M376.235 512l356.382-356.382c15.621-15.621 15.621-40.948 0-56.568-15.621-15.621-40.947-15.621-56.568 0L291.383 483.716c-15.621 15.621-15.621 40.947 0 56.568L676.049 924.95c15.621 15.621 40.947 15.621 56.568 0s15.621-40.947 0-56.568L376.235 512z" p-id="4448"></path></svg>
+        </div>
       </div>
       {/* 背景 */}
       <div className={styles.background}></div>
@@ -149,38 +201,64 @@ const User = () => {
       {/* tabs 文章、关注的频道 */}
       <div className={styles.tabs}>
         <div
-          className={clsx({
-            [styles.active]: activeTab === 'articles'
-          })}
-          onClick={() => setActiveTab('articles')}
-        >
-          文章 {userHome?.articleSendCount}
+          onClick={() => handleTabChange('articles')}>
+          <md-ripple />
+          <div
+            className={clsx({
+              [styles.active]: activeTab === 'articles'
+            })}
+          >
+            文章 {userHome?.articleSendCount}
+          </div>
         </div>
         <div
-          className={clsx({
-            [styles.active]: activeTab === 'channels'
-          })}
-          onClick={() => setActiveTab('channels')}
-        >
-          关注的频道 {userHome?.channelFollowCount}
+          onClick={() => handleTabChange('channels')}>
+          <md-ripple />
+          <div
+            className={clsx({
+              [styles.active]: activeTab === 'channels'
+            })}
+          >
+            关注的频道 {userHome?.channelFollowCount}
+          </div>
+        </div>
+        <div
+          onClick={() => handleTabChange('liked')}>
+          <md-ripple />
+          <div
+            className={clsx({
+              [styles.active]: activeTab === 'liked'
+            })}
+          >
+            点赞的文章
+          </div>
         </div>
       </div>
 
       {/* 内容 文章、关注的频道 */}
       <div className={styles.content}>
-        {activeTab === 'articles' ? (
-          <>
-            {articleList.length > 0 && (
-              articleList.map((article, index) => (
-                <ArticleCard key={article.id || index} article={article} />
-              )))}
-            <InfiniteScroll loadMore={loadMore} hasMore={hasMore} />
-          </>
-        ) : (
+
+        <div className={clsx({ [styles.hidden]: activeTab !== 'articles' })}>
+          {articleList.length > 0 && (
+            articleList.map((article, index) => (
+              <ArticleCard key={article.id || index} article={article} cardType="user" />
+            )))}
+          <InfiniteScroll loadMore={loadMore} hasMore={hasMore} />
+        </div>
+
+        <div className={clsx({ [styles.hidden]: activeTab !== 'channels' })}>
           <div className={styles.channelsContent}>
             关注的频道内容区域
           </div>
-        )}
+        </div>
+
+        <div className={clsx({ [styles.hidden]: activeTab !== 'liked' })}>
+          {likedArticleList.length > 0 && (
+            likedArticleList.map((article, index) => (
+              <ArticleCard key={article.id || index} article={article} cardType="user" />
+            )))}
+          <InfiniteScroll loadMore={loadMoreLiked} hasMore={likedHasMore} />
+        </div>
       </div>
     </div>
   );

@@ -1,0 +1,82 @@
+.SearchboxComponentInputContainer {
+  display: flex;
+  width: 100%;
+  // margin-left: 32px;
+
+  // .SearchboxComponentInputBox {
+  //   height: 40px;
+  //   align-items: center;
+  //   border: 1px solid;
+  //   border-color: var(--search-bar-border-color);
+  //   border-right: 0;
+  //   background-color: var(--t518e925f61bdcb91);
+
+  //   border-radius: 40px 0 0 40px;
+  //   margin-left: 32px;
+  //   padding: 0 4px 0 16px;
+  //   position: relative;
+  //   display: flex;
+  //   flex: 1;
+  //   cursor: text;
+
+  //   &:focus {
+  //     outline: 4px solid rgba(255, 88, 106, 0.6);
+  //     outline-offset: -1px;
+  //   }
+  form {
+    flex: 1;
+  }
+
+  form .SearchboxComponentInput {
+    // padding: 1px 0;
+    margin: 0;
+    width: 100%;
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+    color: inherit;
+    outline: none;
+    -webkit-appearance: none;
+    -webkit-font-smoothing: antialiased;
+    font-family: Roboto, Arial, sans-serif;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 22px;
+
+    height: 40px;
+    align-items: center;
+    border: 1px solid;
+    border-color: var(--search-bar-border-color);
+    // border-right: 0;
+    background-color: var(--page-bg);
+    // border-radius: 40px 0 0 40px;
+    border-radius: 40px;
+    // margin-left: 32px;
+    padding: 0 4px 0 16px;
+    position: relative;
+    // display: flex;
+    // flex: 1;
+    // cursor: text;
+
+    &:focus {
+      outline: var(--search-outline);
+      // outline-offset: -1px;
+    }
+  }
+
+  .SearchboxComponentSearchButton {
+    border: 1px solid #d3d3d3;
+    background-color: #f8f8f8;
+    width: 64px;
+    border-radius: 0 40px 40px 0;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    margin: 0;
+    color: inherit;
+  }
+}
+
+// @media screen and (max-width: 768px) {
+//   display: none;
+// }

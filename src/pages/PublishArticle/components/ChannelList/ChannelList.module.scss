@@ -61,9 +61,10 @@
   align-items: center;
   flex: 0 0 auto; // 关键：让宽度由内容决定，不被拉伸或压缩
   padding: func.rfs(19) func.rfs(37);
-  color: #141414;
+  // color: #141414;
   font-size: func.rfs(22);
-  background: #f7f7f8;
+  // background: #f7f7f8;
+  background-color: var(--system-quinary);
   border-radius: func.rfs(44);
   transition: background 0.2s, color 0.2s;
   cursor: pointer;
@@ -73,7 +74,8 @@
   user-select: none;
 
   &.active {
-    background: #eaf1fe;
+    // background: #eaf1fe;
+    background-color: rgb(255, 255, 255, 0.18);
     color: #3b72ff;
   }
 }

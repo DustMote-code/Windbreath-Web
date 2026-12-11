@@ -1,11 +1,20 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="theme-light">
 
 <head>
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="/vite.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>微社区</title>
+  <title>风息</title>
+  <script>
+    // head内立即执行，防止闪烁
+    (function () {
+      const t = localStorage.getItem('theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.className = `theme-${t} ${t}`;
+    }
+    )()
+    console.log('theme', t);
+  </script>
 </head>
 
 <body>

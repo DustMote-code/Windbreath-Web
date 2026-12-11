@@ -1,8 +1,8 @@
 // 评论用户信息（简略版）
 export interface UserSimpleVO {
   id: number
-  nickname: string
-  image: string
+  nickname?: string
+  image?: string
   isAuthor?: boolean // 前端 UI 展示所需，可选字段
 }
 
@@ -16,7 +16,6 @@ export interface CommentVO {
   likeCount: number
   isLiked: boolean
   previewReplies?: CommentReplyVO[]
-  floor?: number
 }
 
 // 二级评论展示结构（对应 CommentReplyVO）

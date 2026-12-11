@@ -1,6 +1,5 @@
 import React, { useRef, useCallback, useState, useEffect } from 'react';
 import styles from './index.module.scss';
-import ReactDOM from 'react-dom';
 
 interface dragDownPanelProps {
   visible: boolean;
@@ -26,7 +25,36 @@ const DragDownPanel: React.FC<dragDownPanelProps> = ({
     }
   }, []);
   const scrollableContentRef = useRef<HTMLDivElement>(null);
-  const [portalNode, setPortalNode] = useState<HTMLDivElement | null>(null);
+  const maskRef = useRef<HTMLDivElement>(null);
+
+  // 动态同步 mask 的位置和尺寸到父组件
+  const syncMaskPosition = useCallback(() => {
+    const mask = maskRef.current;
+    if (!mask) return;
+
+    const parent = mask.parentElement;
+    if (parent) {
+      const rect = parent.getBoundingClientRect();
+      mask.style.top = `${rect.top}px`;
+      mask.style.left = `${rect.left}px`;
+      mask.style.width = `${rect.width}px`;
+      // y 轴：从父组件顶部到视口底部，避免父组件无限高导致遮罩溢出
+      mask.style.height = `${window.innerHeight - rect.top}px`;
+    }
+  }, []);
+
+  // visible 变化 & 窗口变化时同步位置
+  useEffect(() => {
+    if (visible) {
+      syncMaskPosition();
+      window.addEventListener('resize', syncMaskPosition);
+      window.addEventListener('scroll', syncMaskPosition, true);
+    }
+    return () => {
+      window.removeEventListener('resize', syncMaskPosition);
+      window.removeEventListener('scroll', syncMaskPosition, true);
+    };
+  }, [visible, syncMaskPosition]);
   const startY = useRef(0); //记录初始触摸位置
   const isDraggingPanel = useRef(false);
 
@@ -152,20 +180,6 @@ const DragDownPanel: React.FC<dragDownPanelProps> = ({
     };
   }, [visible, closeThreshold, dragDownPanelElement, onClose])
 
-  // 创建 portal
-  useEffect(() => {
-    if (visible && !portalNode) {
-      const element = document.createElement('div');
-      element.id = 'drag-down-popup-root';
-      document.body.appendChild(element);
-      setPortalNode(element);
-    } else if (!visible && portalNode) {
-      document.body.removeChild(portalNode);
-      setPortalNode(null);
-    }
-  }, [visible, portalNode]);
-
-
   // 记录状态，是否是.content的子元素
   const isContentTouchedForBodyListener = useRef<HTMLElement | null>(null); // 记录是否是.content的子元素
   // 在组件状态激活时，阻止默认行为
@@ -195,7 +209,7 @@ const DragDownPanel: React.FC<dragDownPanelProps> = ({
     }
   }, [visible]);
 
-  if (!visible || !portalNode) {
+  if (!visible) {
     return null;
   }
 
@@ -217,8 +231,9 @@ const DragDownPanel: React.FC<dragDownPanelProps> = ({
     content = children;
   }
 
-  return ReactDOM.createPortal(
+  return (
     <div className={styles.mask}
+      ref={maskRef}
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           handleVirtualClose()
@@ -235,6 +250,7 @@ const DragDownPanel: React.FC<dragDownPanelProps> = ({
           <div className={styles.closeButton}
             onClick={handleVirtualClose}
           >
+            <md-ripple />
             <svg className={styles.icon} viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="7158" ><path d="M560.568 512l316.784-316.784c15.621-15.621 15.621-40.947 0-56.568s-40.947-15.621-56.568 0L504 455.432 187.216 138.647c-15.621-15.621-40.947-15.621-56.568 0s-15.621 40.947 0 56.568L447.432 512 130.647 828.783c-15.621 15.621-15.621 40.948 0 56.569 15.621 15.62 40.947 15.62 56.568 0L504 568.568l316.784 316.784c15.621 15.62 40.947 15.62 56.568 0 15.621-15.621 15.621-40.948 0-56.569L560.568 512z" p-id="7159"></path></svg>
           </div>
         </div>
@@ -243,8 +259,7 @@ const DragDownPanel: React.FC<dragDownPanelProps> = ({
         </div>
         {bottomBar}
       </div>
-    </div>,
-    portalNode
+    </div>
   );
 };
 

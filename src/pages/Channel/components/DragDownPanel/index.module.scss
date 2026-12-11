@@ -1,38 +1,9 @@
 @use "sass:math";
 
 .dragDownPanel {
-
-  position: fixed;
-  top: func.rfs(156);
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  width: func.rfs(1260, 0px, 1260*1.68);
-  height: calc(100vh - func.rfs(156));
   flex-direction: column;
   align-items: center;
   flex-shrink: 0;
-  border-radius: func.rfs(53) func.rfs(53) 0 0;
-  background: #F2F2F3;
-
-  .header {
-    display: flex;
-    height: func.rfs(71);
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    flex-shrink: 0;
-    align-self: stretch;
-    border-radius: func.rfs(43) func.rfs(43) 0 0;
-
-    .bar {
-      width: func.rfs(133);
-      height: func.rfs(13);
-      flex-shrink: 0;
-      border-radius: func.rfs(10);
-      background: #D9D9DA;
-    }
-  }
 
   .tabs {
     display: flex;
@@ -44,7 +15,7 @@
     align-self: stretch;
 
     .tab {
-      color: #000;
+      color: var(--system-secondary);
       font-family: "PingFang SC";
       font-size: func.rfs(46);
       font-style: normal;
@@ -53,7 +24,7 @@
       letter-spacing: func.rfs(0.25);
 
       &.active {
-        color: #000;
+        color: var(--system-primarys);
         font-family: "PingFang SC";
         font-size: func.rfs(46);
         font-style: normal;
@@ -122,9 +93,9 @@
     flex-shrink: 0;
     align-self: stretch;
 
-    // 使其成为可滚动元素
-    overflow-y: auto;
-    // 滚动到顶时，不把滚动动作溢出到外面
-    overscroll-behavior: contain;
+    // // 使其成为可滚动元素
+    // overflow-y: auto;
+    // // 滚动到顶时，不把滚动动作溢出到外面
+    // overscroll-behavior: contain;
   }
 }

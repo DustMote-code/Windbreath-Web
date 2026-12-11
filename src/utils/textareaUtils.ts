@@ -3,15 +3,17 @@
  * @param textarea textarea元素
  * @param defaultRows 默认行数
  */
-export const autoResizeTextarea = (textarea: HTMLTextAreaElement, defaultRows: number = 1): void => {
+export const autoResizeTextarea = (
+  textarea: HTMLTextAreaElement,
+  defaultRows: number = 1,
+  maxHeight?: number): void => {
   // 计算默认行数对应的高度
   // getComputedStyle() 函数作用：获取元素的计算样式（最终应用的CSS样式）
   // 为什么需要：CSS中的 line-height 可能设置为 normal、百分比或数字
   // 返回值：返回一个 CSSStyleDeclaration 对象，包含所有计算后的样式
   // getComputedStyle(textarea).lineHeight 获取计算后的行高
-  const lineHeight = parseInt(getComputedStyle(textarea).lineHeight) || 73; // 默认行高
+  const lineHeight = parseInt(getComputedStyle(textarea).lineHeight);// 默认行高
   const defaultHeight = lineHeight * defaultRows;
-
   // scrollHeight 属性
   // 作用：获取元素内容的完整高度，包括由于溢出而不可见的内容
   // 与 clientHeight 的区别：
@@ -25,9 +27,14 @@ export const autoResizeTextarea = (textarea: HTMLTextAreaElement, defaultRows: n
   // 只有当内容高度超过默认高度时才调整
   if (contentHeight > defaultHeight) {
     textarea.style.height = contentHeight + 'px';
-  } else {
-    // 否则恢复到默认高度
-    textarea.style.height = defaultHeight + 'px';
+  }
+
+  if (maxHeight !== undefined && contentHeight > maxHeight) {
+    textarea.style.overflowY = 'auto';
+  }
+
+  if (maxHeight !== undefined && contentHeight < maxHeight) {
+    textarea.style.overflowY = 'hidden';
   }
 };
 
@@ -77,4 +84,4 @@ export const isTextareaOverflow = (textarea: HTMLTextAreaElement, maxRows: numbe
   const maxHeight = lineHeight * maxRows;
   const contentHeight = getTextareaContentHeight(textarea);
   return contentHeight > maxHeight;
-}; 
+};
